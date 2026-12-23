@@ -137,7 +137,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
 </style>
 <section id="v-hist" class="wrap" hidden>
   <div id="hlist"><h2>Storico</h2><div id="tbox"><canvas id="trend" role="img" aria-label="Andamento della forza massima"></canvas><p class="soft" id="tleg"></p></div><div id="items"></div></div>
-  <div id="hdet" hidden><button id="back">Torna allo storico</button><h2 id="dt" style="margin-top:18px"></h2><canvas id="dchart" role="img" aria-label="Curva della prova"></canvas><div class="row" id="dpick"></div><div id="dg" class="form" style="margin-top:14px"><label>Nome<input id="dname" maxlength="60" autocomplete="off"></label><label id="dgl">Presa<input id="dgrip" list="grips" maxlength="40" autocomplete="off"></label></div><div id="dsum"></div><div class="row"><button id="dcsv">Esporta CSV</button><button id="ddel">Elimina</button></div></div>
+  <div id="hdet" hidden><button id="back">Torna allo storico</button><h2 id="dt" style="margin-top:18px"></h2><canvas id="dchart" role="img" aria-label="Curva della prova"></canvas><div class="row" id="dpick"></div><div id="dg" class="form" style="margin-top:14px"><label>Nome<input id="dname" maxlength="60" autocomplete="off"></label><label id="dgl">Presa<input id="dgrip" list="grips" maxlength="40" autocomplete="off"></label></div><div id="dsum"></div><div class="row"><button id="dcsv">Esporta</button><button id="ddel">Elimina</button></div></div>
 </section>
 
 <section id="v-set" class="wrap" hidden>
@@ -157,7 +157,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
   <h3>Simulazione</h3>
   <p>Prova l'app senza dispositivo. Le prove simulate sono contrassegnate e non entrano nelle statistiche reali.</p>
   <div class="row"><button id="sim">Avvia simulazione</button></div>
-  <p class="soft" style="margin-top:24px">Versione 1.3</p>
+  <p class="soft" style="margin-top:24px">Versione 1.4</p>
 </section>
 </main>
 
@@ -484,7 +484,8 @@ function measure(p) {
   let j = run.all.length; while (j > 0 && run.all[j - 1][0] > p.b) j--;
   let i = j; while (i > 0 && run.all[i - 1][0] >= p.a) i--;
   const s = run.all.slice(i, j);
-  return { ...C.rep(s), band: C.inBand(s, p.target, p.tol), u: p.u, rep: p.rep, set: p.set, block: p.block, hand: p.hand, grip: p.grip, target: p.target, tol: p.tol, work: p.dur, cut: p.b - p.a < p.dur - .1 };
+  const pull = C.pullOnly(s).map(q => [+q[0].toFixed(4), +q[1].toFixed(3)]);
+  return { ...C.rep(s), rfd: C.analyse(s)?.rfd ?? null, s: pull, band: C.inBand(s, p.target, p.tol), u: p.u, rep: p.rep, set: p.set, block: p.block, hand: p.hand, grip: p.grip, target: p.target, tol: p.tol, work: p.dur, cut: p.b - p.a < p.dur - .1 };
 }
 function enter() {
   const p = run.items[run.i]; run.said = null; run.warned = false; run.outT = 0;
@@ -576,7 +577,9 @@ function endRun(full) {
     if (!r.done.length) { $('rres').hidden = true; return; }
     const t0 = r.all.length ? r.all[0][0] : 0, s = r.all.map(x => [+(x[0] - t0).toFixed(3), +x[1].toFixed(2)]);
     const t = { type: r.kind, sim: r.sim, hand: r.hand, reps: r.done, full, res: r.kind === 'cf' ? C.critical(r.done, r.cfg.reps) || {} : {}, curves: [{ hand: r.hand || 'B', s: C.thin(s, r.kind === 'ses' ? 10 : 20) }] };
-    if (r.kind === 'ses') { t.name = r.ses.name; t.plan = r.plan; } else t.cfg = r.cfg;
+    const z = r.items[0].a; // sequenza realmente eseguita, per l'esportazione
+    t.seq = r.items.filter(x => x.b && x.k !== 'end').map(x => ({ k: x.k, a: +(x.a - z).toFixed(2), b: +(x.b - z).toFixed(2), hand: x.hand, set: x.set, rep: x.rep, target: x.target, tol: x.tol, block: x.block })).sort((a, b) => a.a - b.a);
+    if (r.kind === 'ses') { t.setup = structuredClone(r.ses); t.name = r.ses.name; t.plan = r.plan; } else t.cfg = r.cfg;
     save(t); askName([t]); $('rsum').innerHTML = r.kind === 'ses' ? sesSum(t) : runSum(t); $('reps').hidden = $('rleg').hidden = r.kind === 'ses'; $('rres').scrollIntoView({ block: 'start' });
   }, 1000 * Math.min(2, src.lag + .4));
 }
@@ -736,7 +739,51 @@ function file(name, text, type) {
 const n = (x, d = 2) => Number.isFinite(x) ? x.toFixed(d).replace('.', ',') : '';
 const csv = r => '\ufeff' + r.map(x => x.join(';')).join('\r\n');
 const day = d => { const p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-$('dcsv').onclick = () => file(`tacca-${cur.type}-${day(new Date(cur.date))}-${cur.id}.csv`, csv([['prova', 'mano', 'tempo_s', 'forza_kg'], ...cur.curves.flatMap((c, i) => c.s.map(p => [i + 1, HAND[c.hand] || '', n(p[0], 4), n(p[1], 3)]))]), 'text/csv');
+/* Esportazione di una prova: un file per tirata con i soli campioni in cui si tira, piu' statistiche e sequenza.
+   Stessa struttura e stesse intestazioni dell'export dell'app Tindeq (virgola e punto decimale). */
+const SIDE = { L: 'Left', R: 'Right', B: 'Both' };
+const cs = r => r.map(x => x.map(v => v === null || v === undefined || Number.isNaN(v) ? '' : /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : /^[=@]/.test(v) ? "'" + v : v).join(',')).join('\r\n') + '\r\n';
+const slug = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'prova';
+const mss = x => { x = Math.max(0, Math.round(x)); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+const avg = l => { l = l.filter(Number.isFinite); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : NaN; };
+function bundle(t) {
+  const d = new Date(t.date), p2 = x => String(x).padStart(2, '0'), stamp = `${day(d)} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`, out = [];
+  // tirate in forma comune: seduta, ripetute, forza critica o tentativi di forza massima
+  const seen = {}, pulls = t.type === 'max'
+    ? t.curves.map(c => ({ block: 0, set: 1, rep: seen[c.hand] = (seen[c.hand] || 0) + 1, hand: c.hand, name: t.grip || 'Massima', mean: c.hold ? c.mean : c.res.mean, peak: c.res.peak, rfd: c.res.rfd, s: C.pullOnly(c.s) }))
+    : t.reps.map(x => ({ ...x, block: x.block || 0, hand: x.hand || t.hand, name: x.grip || TYPE[t.type] }));
+  const blocks = [...new Set(pulls.map(x => x.block))].sort((a, b) => a - b), many = blocks.length > 1, dir = (b, n) => (many ? `b${b + 1}_` : '') + slug(n);
+  const S0 = t.setup;
+  out.push(['settings.csv', S0
+    ? cs([['Date', 'Tag', 'Block', 'Name', 'Hands', 'Initial Side', 'Work (s)', 'Rest per hand (s)', 'Switch Side Time', 'Reps', 'Sets', 'Set Rest (s)', 'Load Base', 'Loads', 'Tolerance (%)', 'Countdown Time', 'Unit', 'Body Weight (kg)'],
+      ...S0.blocks.map((b, i) => [stamp, label(t), i + 1, b.grip, { AR: 'alternate reps', AS: 'alternate sets', L: 'left', R: 'right', B: 'both' }[b.hands], b.hands[0] === 'A' ? SIDE[b.first].toLowerCase() : '', b.work, b.rec, b.hands === 'AR' ? +C.pauses(b).a.toFixed(1) : '', b.reps, b.sets, b.setRest, { mean: `% of ${b.n}s mean`, peak: '% of peak', man: '% of typed value', bw: '% of body weight', kg: 'kg', max: 'max effort' }[b.base], b.base === 'max' ? '' : Array.from({ length: b.reps }, (_, k) => C.loadAt(b, k)).join(' '), b.tol, S0.count, 'Metric (kg)', t.bw || ''])])
+    : cs([['Date', 'Tag', 'Type', 'Unit', 'Body Weight (kg)'], [stamp, label(t), TYPE[t.type], 'Metric (kg)', t.bw || '']])]);
+  if (t.seq) {
+    const w = t.seq.filter(x => x.k === 'work');
+    out.push(['timeline.csv', cs([['Type', 'Start Time', 'End Time', 'Duration', 'Side', 'Target Low (kg)', 'Target High (kg)', 'Set', 'Rep', 'Name'], ...t.seq.map(x => {
+      if (x.k === 'work') return ['Work', mss(x.a), mss(x.b), mss(x.b - x.a), (SIDE[x.hand] || '').toLowerCase(), x.target ? +(x.target * (1 - x.tol / 100)).toFixed(2) : '', x.target ? +(x.target * (1 + x.tol / 100)).toFixed(2) : '', x.set, x.rep, pulls.find(q => q.block === (x.block || 0))?.name];
+      const pr = w.filter(q => q.b <= x.a + .01).pop(), nx = w.find(q => q.a >= x.b - .01);
+      return [x.k === 'prep' ? 'Countdown' : x.k === 'rest' && pr && nx && pr.hand !== nx.hand ? 'Switchside' : 'Pause', mss(x.a), mss(x.b), mss(x.b - x.a), '', '', '', '', '', ''];
+    })])]);
+  }
+  for (const b of blocks) {
+    const l = pulls.filter(x => x.block === b), H = l.some(x => x.hand === 'B') ? ['B'] : ['L', 'R'], n6 = v => Number.isFinite(v) ? +v.toFixed(3) : NaN;
+    const T = H[0] === 'B' ? [''] : [' Left', ' Right'], tgt = l.some(x => x.target);
+    const row = q => [q.map(x => x.mean), q.map(x => x.peak), q.map(x => x.rfd), ...(tgt ? [q.map(x => x.target || NaN), q.map(x => x.band)] : [])].flat().map(v => n6(v ?? NaN));
+    const hd = ['Average Weight', 'Peak Weight', 'RFD2080', ...(tgt ? ['Target', 'Time In Range (%)'] : [])].flatMap(x => T.map(k => x + k));
+    const sets = [...new Set(l.map(x => x.set))], rows = sets.flatMap(st => [...new Set(l.filter(x => x.set === st).map(x => x.rep))].map(rp => [...row(H.map(h => l.find(x => x.set === st && x.rep === rp && x.hand === h) || {})), st, rp]));
+    out.push([`stats_${dir(b, l[0].name)}/reps.csv`, cs([[...hd, 'Set', 'Rep'], ...rows])]);
+    out.push([`stats_${dir(b, l[0].name)}/sets.csv`, cs([[...hd, 'Set'], ...sets.map(st => [...row(H.map(h => { const q = l.filter(x => x.set === st && x.hand === h); return { mean: avg(q.map(x => x.mean)), peak: avg(q.map(x => x.peak)), rfd: avg(q.map(x => x.rfd)), target: avg(q.map(x => x.target)), band: avg(q.map(x => x.band)) }; })), st])])]);
+    for (const x of l) if (x.s?.length) out.push([`data/${dir(b, x.name)}_s${x.set}_r${x.rep}_${SIDE[x.hand].toLowerCase()}.csv`, cs([['Name', 'Side', 'Set', 'Rep'], [x.name, SIDE[x.hand], x.set, x.rep], [], ['Time', 'Weight (kg)'], ...x.s.map(p => [p[0].toFixed(6), p[1].toFixed(3)])])]);
+  }
+  // prove salvate prima della 1.4: c'e' solo la curva ridotta, si esportano i tratti in cui si tira
+  if (t.type !== 'max' && !pulls.some(x => x.s?.length)) out.push(['data/curve.csv', cs([['Time', 'Weight (kg)'], ...t.curves[0].s.filter(p => p[1] >= 1).map(p => [p[0].toFixed(3), p[1].toFixed(2)])])]);
+  return { name: `tacca_${day(d)}_${p2(d.getHours())}${p2(d.getMinutes())}_${slug(label(t))}.zip`, data: C.zip(out, d) };
+}
+$('dcsv').onclick = () => {
+  if (cur.type === 'live') return file(`tacca_${day(new Date(cur.date))}_${slug(label(cur))}.csv`, cs([['Time', 'Weight (kg)'], ...cur.curves[0].s.map(p => [p[0].toFixed(6), p[1].toFixed(3)])]), 'text/csv');
+  const z = bundle(cur); file(z.name, z.data, 'application/zip');
+};
 $('allcsv').onclick = () => {
   const r = [['data', 'tipo', 'mano', 'simulata', 'peso_corporeo_kg', 'picco_kg', 'media_kg', 'rfd_20_80_kg_s', 'forza_critica_kg', 'w_primo_kg_s', 'presa', 'nome', 'serie', 'ripetizione', 'obiettivo_kg', 'in_fascia_%']];
   for (const t of [...tests].sort((a, b) => a.id - b.id)) {
@@ -752,7 +799,7 @@ $('bak').onclick = () => file(`tacca-backup-${day(new Date())}.json`, JSON.strin
 $('imp').onclick = () => $('file').click();
 const good = t => t && Number.isFinite(t.id) && Object.hasOwn(TYPE, t.type) && !isNaN(new Date(t.date)) && Array.isArray(t.curves) && t.curves.length > 0
   && t.curves.every(c => Array.isArray(c.s) && c.s.every(p => Number.isFinite(p[0]) && Number.isFinite(p[1])) && (t.type !== 'max' || HAND[c.hand] && Number.isFinite(c.res?.peak)))
-  && (t.type === 'max' || t.type === 'ses' && typeof t.name === 'string' && Array.isArray(t.reps) && t.reps.length > 0 && t.reps.every(r => HAND[r.hand] && [r.mean, r.peak, r.imp, r.block, r.set, r.rep].every(Number.isFinite)) || t.type !== 'ses' && HAND[t.hand] && t.res && (t.type === 'live' ? Number.isFinite(t.res.peak) : Array.isArray(t.reps) && t.reps.every(r => Number.isFinite(r.mean) && Number.isFinite(r.peak)) && Number.isFinite(t.cfg?.reps) && Number.isFinite(t.cfg?.sets)));
+  && (t.type === 'max' || t.type === 'ses' && typeof t.name === 'string' && Array.isArray(t.reps) && t.reps.length > 0 && t.reps.every(r => HAND[r.hand] && (r.s === undefined || Array.isArray(r.s) && r.s.every(p => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]))) && [r.mean, r.peak, r.imp, r.block, r.set, r.rep].every(Number.isFinite)) || t.type !== 'ses' && HAND[t.hand] && t.res && (t.type === 'live' ? Number.isFinite(t.res.peak) : Array.isArray(t.reps) && t.reps.every(r => Number.isFinite(r.mean) && Number.isFinite(r.peak)) && Number.isFinite(t.cfg?.reps) && Number.isFinite(t.cfg?.sets)));
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {

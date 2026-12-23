@@ -209,6 +209,34 @@
     return o;
   }
 
-  const api = { BLE, parsePacket, Clock, at, integral, bestMean, analyse, lsi, rep, critical, phases, thin, normBlock, normSession, handsOf, loadAt, pauses, buildSession, total, inBand };
+  // Solo la parte in cui si tira: dal primo all'ultimo campione sopra soglia (1 kg, o 5% del picco se e' di piu')
+  function pullOnly(s) {
+    let pk = 0; for (const p of s) pk = Math.max(pk, p[1]);
+    const th = Math.max(1, pk * 0.05); let i = 0, j = s.length - 1;
+    while (i <= j && s[i][1] < th) i++; while (j >= i && s[j][1] < th) j--;
+    return s.slice(i, j + 1).map(p => [p[0] - s[i][0], p[1]]);
+  }
+
+  // Archivio ZIP senza compressione: files = [[nome, testo], ...]
+  const crcT = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  function zip(files, date) {
+    const enc = new TextEncoder(), out = [], dir = []; let pos = 0;
+    const tm = date.getHours() << 11 | date.getMinutes() << 5 | date.getSeconds() >> 1, dt = (date.getFullYear() - 1980) << 9 | (date.getMonth() + 1) << 5 | date.getDate();
+    const rec = (n, f) => { const b = new Uint8Array(n), v = new DataView(b.buffer); f(v); return b; };
+    for (const [name, text] of files) {
+      const nm = enc.encode(name), d = enc.encode(text); let c = 0xffffffff;
+      for (const x of d) c = crcT[(c ^ x) & 255] ^ (c >>> 8); c = (c ^ 0xffffffff) >>> 0;
+      const common = (v, o) => { v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 6, tm, true); v.setUint16(o + 8, dt, true); v.setUint32(o + 10, c, true); v.setUint32(o + 14, d.length, true); v.setUint32(o + 18, d.length, true); v.setUint16(o + 22, nm.length, true); };
+      out.push(rec(30, v => { v.setUint32(0, 0x04034b50, true); common(v, 4); }), nm, d);
+      const at = pos; dir.push(rec(46, v => { v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); common(v, 6); v.setUint32(42, at, true); }), nm);
+      pos += 30 + nm.length + d.length;
+    }
+    const len = dir.reduce((a, x) => a + x.length, 0);
+    const all = [...out, ...dir, rec(22, v => { v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, len, true); v.setUint32(16, pos, true); })];
+    const r = new Uint8Array(all.reduce((a, x) => a + x.length, 0)); let i = 0; for (const x of all) { r.set(x, i); i += x.length; }
+    return r;
+  }
+
+  const api = { BLE, parsePacket, Clock, at, integral, bestMean, analyse, lsi, rep, critical, phases, thin, normBlock, normSession, handsOf, loadAt, pauses, buildSession, total, inBand, pullOnly, zip };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
