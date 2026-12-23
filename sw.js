@@ -1,5 +1,5 @@
 // Funzionamento offline: risponde dalla copia salvata e intanto cerca aggiornamenti.
-const CACHE = 'tacca-v2';
+const CACHE = 'tacca-v4';
 const FILES = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

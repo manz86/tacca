@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tacca</title>
-<meta name="claude:search" content="App in italiano per misurare la forza delle dita con un dinamometro Bluetooth: grafico dal vivo, forza massima destra e sinistra, ripetute a tempo, forza critica e storico con esportazione. Ha una modalità simulata. Pannello verde acqua con numero gigante e curva della forza.">
+<meta name="claude:search" content="App in italiano per misurare la forza delle dita con un dinamometro Bluetooth: grafico dal vivo, forza massima destra e sinistra, sedute personalizzate a tempo, forza critica e storico con esportazione. Ha una modalità simulata. Pannello verde acqua con numero gigante e curva della forza.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#2fb8a6">
 <link rel="manifest" href="manifest.webmanifest">
@@ -41,10 +41,11 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 #read{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
 #kg{font-size:clamp(76px,25vw,132px);line-height:.95;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #kg small{font-size:.24em;letter-spacing:0;margin-left:.2em}
-#side{text-align:right;font-size:14px;padding-bottom:8px}#side strong{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+#side{white-space:pre-line;text-align:right;font-size:14px;padding-bottom:8px}#side strong{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
 #phase{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700;font-size:22px;padding-top:4px}
 #phase span:last-child{font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
 #phase.work{color:var(--panelhot)}
+#kg.out{color:var(--panelhot)}
 #live{display:block;width:100%;height:clamp(150px,27vh,260px);margin-top:4px}
 section.wrap{padding-block:18px 28px}
 </style>
@@ -71,22 +72,40 @@ section.wrap{padding-block:18px 28px}
 </style>
 <section id="v-max" class="wrap" hidden>
   <div class="seg hand" role="group" aria-label="Mano"></div>
+  <div class="form"><label>Presa<input id="grip" list="grips" maxlength="40" autocomplete="off"></label>
+    <label>Tenuta (s, 0 = solo picco)<input id="hold" type="number" inputmode="numeric" min="0" max="60"></label></div><datalist id="grips"></datalist>
   <div class="row"><button id="mgo" class="main">Inizia tentativo</button></div>
-  <p class="soft" style="margin-top:10px">Tira al massimo: il tentativo si chiude da solo quando rilasci.</p>
+  <p class="soft" style="margin-top:10px" id="mhelp"></p>
   <div id="msum" class="pair"></div>
   <div id="matt"></div>
   <div class="row" style="margin-top:14px"><button id="msave" class="main" hidden>Salva test</button></div>
 </section>
 
 <style>
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin-bottom:14px}
-label{font-size:14px;color:var(--soft)}label input{display:block;width:100%;min-height:46px;margin-top:3px;border:1.5px solid var(--line);border-radius:8px;background:none;color:var(--ink);font-size:18px;padding:6px 12px}
-#reps{display:flex;align-items:flex-end;gap:3px;height:120px;margin:14px 0 4px;border-bottom:2px solid var(--ink)}
-#reps i{flex:1;max-width:44px;background:var(--field);display:block}#reps i.low{background:var(--hot)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin-bottom:14px;align-items:end}
+label{font-size:14px;color:var(--soft)}label input,label select{display:block;width:100%;min-height:46px;margin-top:3px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:18px;padding:6px 12px}label select{font-size:16px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;margin:14px 0 4px;border-bottom:2px solid var(--ink)}
+.bars i{flex:1;max-width:44px;background:var(--field);display:block}.bars i.low{background:var(--hot)}
+.ses{border-top:1px solid var(--line);padding:14px 0}.ses b{font-size:19px}.ses p{margin:2px 0 10px}
+.blk{border:0;border-top:3px solid var(--ink);margin:0 0 22px;padding:10px 0 0}.blk h3{margin:0 0 10px}.calc{font-size:15px}.calc strong{font-variant-numeric:tabular-nums}.bad{color:var(--hot);font-weight:600}
+.blk .row>button{min-height:44px;flex:1 1 90px;padding-inline:8px}
+#next{font-size:20px;font-weight:600;line-height:1.3;min-height:2.6em}#adj button{font-size:20px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:7px 6px 7px 0;border-top:1px solid var(--line);font-size:15px}
 </style>
 <section id="v-rep" class="wrap" hidden>
   <div id="rset">
-    <div class="seg" id="mode" role="group" aria-label="Tipo di prova"><button data-m="rep">Ripetute</button><button data-m="cf">Forza critica</button></div>
+    <div class="seg" id="mode" role="group" aria-label="Tipo di prova"><button data-m="ses">Sedute</button><button data-m="rep">Ripetute</button><button data-m="cf">Forza critica</button></div>
+    <div id="slist"><div id="sitems"></div><div class="row" style="margin-top:12px"><button id="snew" class="main">Nuova seduta</button></div></div>
+    <div id="sedit" hidden>
+      <div class="form"><label style="grid-column:1/-1">Nome della seduta<input id="sname" maxlength="40" autocomplete="off"></label>
+        <label>Preavviso prima della tirata (s, 0 = no)<input id="snotice" type="number" inputmode="numeric" min="0" max="120"></label>
+        <label>Conto alla rovescia sonoro (s, 0 = no)<input id="scount" type="number" inputmode="numeric" min="0" max="10"></label></div>
+      <div id="blocks"></div>
+      <div class="row"><button id="badd">Aggiungi blocco</button></div>
+      <p id="stot" style="margin:14px 0"></p>
+      <div class="row"><button id="ssave" class="main">Salva</button><button id="scancel">Annulla modifiche</button></div>
+    </div>
+    <div id="quick">
     <div class="seg hand" role="group" aria-label="Mano"></div>
     <div id="rform">
       <div class="form">
@@ -100,9 +119,15 @@ label{font-size:14px;color:var(--soft)}label input{display:block;width:100%;min-
       <div class="row" id="pct" style="margin-bottom:14px"></div>
     </div>
     <p id="cfinfo" hidden>24 ripetizioni da 7 s con 3 s di pausa, sempre al massimo, senza risparmiarti: dura circa 4 minuti. La forza critica è la media delle ultime 3 ripetizioni. Fallo da riposato e ben riscaldato.</p>
+    <div class="row"><button id="rgo" class="main">Inizia</button></div>
+    </div>
   </div>
-  <div class="row"><button id="rgo" class="main">Inizia</button></div>
-  <div id="rres" hidden><div id="reps"></div><p class="soft" id="rleg"></p><div id="rsum" class="pair"></div></div>
+  <div id="ctl" hidden>
+    <p id="next"></p>
+    <div class="row" id="adj" style="margin-bottom:10px"><button data-a="-0.5">− 0,5 kg</button><button data-a="0.5">+ 0,5 kg</button></div>
+    <div class="row"><button id="pause" class="main">Pausa</button><button id="skip">Salta</button><button id="redo">Rifai ultima</button><button id="stop">Interrompi</button></div>
+  </div>
+  <div id="rres" hidden><div id="reps" class="bars"></div><p class="soft" id="rleg"></p><div id="rsum"></div></div>
 </section>
 
 <style>
@@ -111,13 +136,14 @@ label{font-size:14px;color:var(--soft)}label input{display:block;width:100%;min-
 #trend,#dchart{display:block;width:100%;height:190px}
 </style>
 <section id="v-hist" class="wrap" hidden>
-  <div id="hlist"><h2>Storico</h2><div id="tbox"><canvas id="trend" role="img" aria-label="Andamento della forza massima"></canvas><p class="soft">Forza massima nel tempo: pieno = destra, vuoto = sinistra.</p></div><div id="items"></div></div>
-  <div id="hdet" hidden><button id="back">Torna allo storico</button><h2 id="dt" style="margin-top:18px"></h2><canvas id="dchart" role="img" aria-label="Curva della prova"></canvas><div class="row" id="dpick"></div><div id="dsum" class="pair"></div><div class="row"><button id="dcsv">Esporta CSV</button><button id="ddel">Elimina</button></div></div>
+  <div id="hlist"><h2>Storico</h2><div id="tbox"><canvas id="trend" role="img" aria-label="Andamento della forza massima"></canvas><p class="soft" id="tleg"></p></div><div id="items"></div></div>
+  <div id="hdet" hidden><button id="back">Torna allo storico</button><h2 id="dt" style="margin-top:18px"></h2><canvas id="dchart" role="img" aria-label="Curva della prova"></canvas><div class="row" id="dpick"></div><div id="dg" class="form" style="margin-top:14px"><label>Nome<input id="dname" maxlength="60" autocomplete="off"></label><label id="dgl">Presa<input id="dgrip" list="grips" maxlength="40" autocomplete="off"></label></div><div id="dsum"></div><div class="row"><button id="dcsv">Esporta CSV</button><button id="ddel">Elimina</button></div></div>
 </section>
 
 <section id="v-set" class="wrap" hidden>
   <h2>Impostazioni</h2>
   <div class="form"><label>Peso corporeo (kg)<input id="bw" type="number" inputmode="decimal" min="0" max="250" step="0.1"></label></div>
+  <div class="row"><button id="snd"></button></div>
   <h3>Correzione della misura</h3>
   <p>Fai la tara, appendi un peso noto, scrivi quanto pesa e premi Correggi. Vale solo in questa app.</p>
   <div class="form"><label>Peso appeso (kg)<input id="known" type="number" inputmode="decimal" min="1" max="200" step="0.01"></label></div>
@@ -131,7 +157,7 @@ label{font-size:14px;color:var(--soft)}label input{display:block;width:100%;min-
   <h3>Simulazione</h3>
   <p>Prova l'app senza dispositivo. Le prove simulate sono contrassegnate e non entrano nelle statistiche reali.</p>
   <div class="row"><button id="sim">Avvia simulazione</button></div>
-  <p class="soft" style="margin-top:24px">Versione 1.1. Protocollo compatibile con il firmware BigBanger.</p>
+  <p class="soft" style="margin-top:24px">Versione 1.3</p>
 </section>
 </main>
 
@@ -142,8 +168,10 @@ nav button{flex:1;border:0;border-radius:0;min-height:56px;padding:6px 2px;font-
 nav button[aria-current=page]{color:var(--ink);border-top-color:var(--hot)}
 dialog{border:0;border-radius:10px;padding:20px;max-width:340px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}
 </style>
-<nav aria-label="Sezioni"><div><button data-v="live">Live</button><button data-v="max">Massima</button><button data-v="rep">Ripetute</button><button data-v="hist">Storico</button><button data-v="set">Altro</button></div></nav>
+<nav aria-label="Sezioni"><div><button data-v="live">Live</button><button data-v="max">Massima</button><button data-v="rep">Allena</button><button data-v="hist">Storico</button><button data-v="set">Altro</button></div></nav>
 <dialog id="dlg"><p id="dlgt"></p><div class="row"><button id="dlgn">Annulla</button><button id="dlgy" class="main">Elimina</button></div></dialog>
+
+<dialog id="nm"><form method="dialog"><label>Nome della prova<input id="nmi" maxlength="60" autocomplete="off"></label><p class="soft" style="margin:10px 0 14px">La prova è già salvata: puoi cambiare il nome anche dallo storico.</p><div class="row"><button value="ok" class="main">Salva nome</button></div></form></dialog>
 
 <script src="core.js"></script>
 <script>
@@ -153,11 +181,13 @@ const C = Core, $ = i => document.getElementById(i), framed = self !== top;
 const f1 = (x, d = 1) => x === null || x === undefined || !Number.isFinite(x) ? '–' : x.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const HAND = { R: 'Destra', L: 'Sinistra', B: 'Due mani' };
-const TYPE = { live: 'Registrazione', max: 'Forza massima', rep: 'Ripetute', cf: 'Forza critica' };
+const TYPE = { live: 'Registrazione', max: 'Forza massima', rep: 'Ripetute', cf: 'Forza critica', ses: 'Seduta' };
 
 /* ---------- impostazioni e archivio ---------- */
-const S = { bw: 0, factor: 1, hand: 'R', mode: 'rep', work: 7, rest: 3, nreps: 6, sets: 3, setrest: 180, target: 0, known: 10 };
+const S = { bw: 0, factor: 1, hand: 'R', mode: 'rep', work: 7, rest: 3, nreps: 6, sets: 3, setrest: 180, target: 0, known: 10, grip: 'Tacca 20 mm', hold: 0, band: true, sessions: null };
 try { Object.assign(S, JSON.parse(localStorage.getItem('tacca') || '{}')); } catch {}
+if (!Array.isArray(S.sessions)) S.sessions = [{ id: 1, name: 'Esempio: tenute alternate', blocks: [{ hands: 'AR', mode: 'each', loads: [70, 75, 80, 80] }] }];
+S.sessions = S.sessions.map(C.normSession);
 const keep = () => { try { localStorage.setItem('tacca', JSON.stringify(S)); } catch {} };
 
 let tests = [], db = null;
@@ -175,13 +205,24 @@ const opened = new Promise(ok => {
   } catch { ok(); }
 });
 async function save(t) {
-  t.id = Math.max(Date.now(), ...tests.map(x => x.id + 1)); t.date = new Date().toISOString(); t.bw = S.bw; t.factor = S.factor; t.sim = src.kind === 'sim';
+  t.id = Math.max(Date.now(), ...tests.map(x => x.id + 1)); t.date = new Date().toISOString(); t.bw = S.bw; t.factor = S.factor; t.sim = t.sim ?? src.kind === 'sim';
   tests.push(t);
   try { await store('readwrite', s => s.put(t)); say(db ? 'Salvato nello storico.' : 'Archivio non disponibile: la prova resta solo finché l\'app è aperta.'); }
   catch { say('Salvataggio non riuscito: esporta subito la prova dallo storico.'); }
   try { navigator.storage?.persist?.(); } catch {}
   hist();
 }
+
+// La prova si salva subito, poi si chiede il nome: se l'app si chiude non si perde nulla
+const info = t => t.type === 'max' ? 'Massima ' + (t.grip || '') + (t.hold ? `, ${f1(t.hold, 0)} s` : '') : t.type === 'ses' ? String(t.name) : TYPE[t.type];
+const label = t => String(t.title || info(t)).trim();
+const update = l => store('readwrite', s => l.forEach(t => s.put(t)));
+let naming = null;
+function askName(l) { if ($('nm').open) return; naming = l; $('nmi').value = label(l[0]); $('nm').returnValue = ''; $('nm').showModal(); $('nmi').select(); }
+$('nm').onclose = async () => {
+  const l = naming, v = $('nmi').value.trim(); naming = null; if ($('nm').returnValue !== 'ok' || !v || !l) return;
+  l.forEach(t => t.title = v); try { await update(l); say('Nome salvato.', 2500); } catch { say('Nome non salvato: riprova dallo storico.'); } hist();
+};
 
 /* ---------- messaggi, suoni, schermo acceso ---------- */
 let sayT;
@@ -198,26 +239,29 @@ async function awake() { try { if (src.kind && (!lock || lock.released) && docum
 document.addEventListener('visibilitychange', awake);
 
 /* ---------- sorgente dati: Bluetooth o simulatore ---------- */
-const src = { kind: null, dev: null, ctl: null, clock: new C.Clock(), startT: 0, arr: 0, tries: 0 };
+const src = { kind: null, dev: null, ctl: null, clock: new C.Clock(), startT: 0, arr: 0, tries: 0, off: Infinity, lag: 0 };
 let buf = [], kg = 0, peak = 0, now = 0, capture = null, run = null, view = 'live';
 
 function onPacket(dv) {
-  const ms = performance.now();
+  const ms = performance.now(); let last = 0;
   for (const p of C.parsePacket(dv)) {
-    now = src.clock.next(p.us, ms); kg = p.kg * S.factor; src.raw = p.kg;
+    const j = src.clock.jumps; now = src.clock.next(p.us, ms); if (j !== src.clock.jumps) src.off = Infinity;
+    // off = arrivo piu' rapido visto finora: riporta l'orario del dispositivo sull'orologio del telefono
+    const d = ms / 1000 - now; src.off = Math.min(src.off + 1e-6, d); last = d - src.off; kg = p.kg * S.factor; src.raw = p.kg;
     if (kg > peak) peak = kg;
     buf.push([now, kg]);
     if (src.cal) src.cal.push(p.kg);
     if (capture) { capture.s.push([now, kg]); capture.on?.(); }
-    if (run) runSample();
+    if (run) run.all.push([now + src.off, kg]);
   }
+  src.lag += (last - src.lag) * .1;
   if (buf.length > 4000) buf = buf.slice(-2500);
   src.arr = ms; src.tries = 0;
 }
 let chain = Promise.resolve();
 const send = c => chain = chain.catch(() => {}).then(() => src.ctl?.writeValueWithResponse(Uint8Array.of(c)));
 function start() { src.startT = performance.now(); return src.kind === 'ble' ? send(C.BLE.START) : Promise.resolve(); }
-function reset() { buf = []; kg = peak = now = 0; src.clock = new C.Clock(); src.arr = performance.now(); src.tries = 0; }
+function reset() { buf = []; kg = peak = now = 0; src.clock = new C.Clock(); src.off = Infinity; src.lag = 0; src.arr = performance.now(); src.tries = 0; }
 function status() {
   $('state').textContent = src.kind === 'ble' ? 'Connesso' : src.kind === 'sim' ? 'Simulazione' : src.busy ? 'Connessione…' : 'Non connesso';
   $('conn').textContent = src.kind ? 'Chiudi' : 'Connetti'; $('conn').disabled = !!src.busy;
@@ -249,9 +293,9 @@ async function connect() {
 }
 async function lost(dev) {
   if (src.closing || src.kind !== 'ble') return;
-  src.kind = null; src.ctl = null; src.busy = true; abort('Connessione persa: prova interrotta.'); status();
+  src.kind = null; src.ctl = null; src.busy = true; dropped(); status();
   for (let i = 0; i < 4 && !src.closing; i++) {
-    try { await new Promise(r => setTimeout(r, 600 * (i + 1))); await link(dev); say('Riconnesso.'); break; } catch { src.kind = null; }
+    try { await new Promise(r => setTimeout(r, 600 * (i + 1))); await link(dev); say(run ? 'Riconnesso. Premi Riprendi quando sei pronto.' : 'Riconnesso.'); break; } catch { src.kind = null; }
   }
   src.busy = false; if (!src.kind) say('Connessione persa. Riaccendi il dispositivo e premi Connetti.', 0); status();
 }
@@ -272,8 +316,8 @@ function simulate() {
     while (sim.last + .0125 <= T) {
       sim.last += .0125;
       let g = 0;
-      if (run) { const p = run.p[run.i]; if (p?.k === 'work') g = run.cfg.target ? run.cfg.target * 1.01 : run.cf ? 27 + 24 * Math.exp(-run.done.length / 6) : 34; }
-      else if (capture?.max) { const d = performance.now() - capture.at; g = d > 700 && d < 8600 ? capture.goal - d / 2500 : 0; }
+      if (run) { const p = run.items[run.i]; if (p?.k === 'work' && !run.ending) g = p.target ? p.target * 1.01 : run.kind === 'cf' ? 27 + 24 * Math.exp(-run.done.length / 6) : 34; }
+      else if (capture?.max) { const d = performance.now() - capture.at; g = d > 700 && d < 1700 + 1000 * Math.max(7, S.hold) ? capture.goal - d / 2500 : 0; }
       else g = sim.last % 13 > 2.5 && sim.last % 13 < 9.5 ? 31 + 3 * Math.sin(sim.last / 9) : 0;
       sim.k += (g - sim.k) * (g > sim.k ? .11 : .2);
       const d = new DataView(new ArrayBuffer(10)); d.setUint8(0, 1); d.setUint8(1, 8);
@@ -285,7 +329,7 @@ function simulate() {
 // Controlli periodici: il contatore del firmware va oltre il limite dopo circa 9 minuti, quindi la misura viene riavviata prima, di preferenza nelle pause.
 setInterval(() => {
   if (src.kind !== 'ble') return;
-  const ms = performance.now(), age = ms - src.startT, busy = capture || run?.p[run.i]?.k === 'work';
+  const ms = performance.now(), age = ms - src.startT, busy = capture || run?.items[run.i]?.k === 'work';
   if (age > 420000 && !busy || age > 510000) start();
   if (ms - src.arr > 3000) {
     src.arr = ms; src.tries++;
@@ -309,6 +353,7 @@ function chart(cv, s, o = {}) {
   for (let k = 0; k <= mx; k += step) { x.globalAlpha = k ? .22 : .8; x.beginPath(); x.moveTo(L, Y(k)); x.lineTo(w, Y(k)); x.stroke(); x.globalAlpha = .85; x.textAlign = 'right'; x.textBaseline = k ? 'middle' : 'bottom'; x.fillText(k, L - 6, Y(k)); }
   x.globalAlpha = 1; x.textBaseline = 'bottom';
   if (o.labels) { x.textAlign = 'left'; x.fillText(o.labels[0], L, h); x.textAlign = 'right'; x.fillText(o.labels[1], w, h); }
+  if (o.target && o.tol) { x.fillStyle = hot; x.globalAlpha = .16; const y = Y(o.target * (1 + o.tol / 100)); x.fillRect(L, y, w - L, Y(o.target * (1 - o.tol / 100)) - y); x.globalAlpha = 1; }
   if (o.target) { x.strokeStyle = hot; x.lineWidth = 2; x.setLineDash([7, 5]); x.beginPath(); x.moveTo(L, Y(o.target)); x.lineTo(w, Y(o.target)); x.stroke(); x.setLineDash([]); }
   const line = (q, dots, fill) => {
     x.strokeStyle = ink; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); q.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke();
@@ -317,17 +362,19 @@ function chart(cv, s, o = {}) {
   if (o.series) { line(o.series[0], 1, ink); line(o.series[1], 1, css(cv, '--bg')); } else line(s);
   if (o.dot && s.length) { let p = s[0]; for (const q of s) if (q[1] > p[1]) p = q; if (p[1] > 1) { x.fillStyle = hot; x.beginPath(); x.arc(X(p[0]), Y(p[1]), 6, 0, 7); x.fill(); } }
 }
+const outOf = (p, v) => p?.k === 'work' && p.target ? (v < p.target * (1 - p.tol / 100) ? -1 : v > p.target * (1 + p.tol / 100) ? 1 : 0) : 0;
 let nTick = 0;
 function frame() {
   requestAnimationFrame(frame);
   if ($('panel').hidden) return;
   if (nTick++ % 4 === 0) {
-    $('kg').firstChild.data = f1(Math.abs(kg) < .05 ? 0 : kg); $('peak').textContent = f1(peak);
+    $('kg').firstChild.data = f1(Math.abs(kg) < .05 ? 0 : kg); const p = run?.items[run.i], t = run && (p?.k === 'work' ? p : run.items.slice(run.i).find(x => x.k === 'work'));
+    $('side').firstChild.data = t?.target ? 'Obiettivo' : 'Picco'; $('peak').textContent = f1(t?.target || peak); $('kg').className = outOf(p, kg) ? 'out' : '';
     const q = buf.slice(-120), d = q.length > 20 ? q[q.length - 1][0] - q[0][0] : 0;
-    $('hz').textContent = src.kind && d ? Math.round((q.length - 1) / d) + ' misure/s' : 'senza dati';
+    $('hz').textContent = src.kind && d ? Math.round((q.length - 1) / d) + ' misure/s' + (src.lag > .15 ? `\nritardo ${f1(src.lag)} s` : '') : 'senza dati';
   }
   const win = 12, a = now - win; let i = buf.length; while (i > 0 && buf[i - 1][0] >= a) i--;
-  chart($('live'), buf.slice(Math.max(0, i - 1)), { t0: a, t1: now, ink: '--on', hot: '--panelhot', target: run ? run.cfg.target : 0, dot: !run });
+  chart($('live'), buf.slice(Math.max(0, i - 1)), { t0: a, t1: now, ink: '--on', hot: '--panelhot', target: run ? run.items[run.i]?.target || run.next?.target : 0, tol: run?.next?.tol, dot: !run });
 }
 
 /* ---------- registrazione libera e tara ---------- */
@@ -337,12 +384,12 @@ function buttons() {
   $('tare').disabled = $('zero').disabled = $('cal').disabled = b;
   $('rec').textContent = capture && !capture.max ? 'Ferma e salva' : 'Registra';
   $('mgo').textContent = capture?.max ? 'Annulla tentativo' : 'Inizia tentativo';
-  $('rgo').textContent = run ? 'Interrompi' : 'Inizia'; $('rset').hidden = !!run;
+  $('rset').hidden = !!run; $('ctl').hidden = !run; $('grip').disabled = $('hold').disabled = b;
   document.querySelectorAll('nav button').forEach(x => x.disabled = b && x.dataset.v !== view);
   document.querySelectorAll('.hand button').forEach(x => x.disabled = b);
 }
 $('rec').onclick = () => {
-  if (capture) { const s = rel(capture.s); capture = null; buttons(); if (s.length > 5) save({ type: 'live', hand: 'B', curves: [{ s }], res: C.analyse(s) }); return; }
+  if (capture) { const s = rel(capture.s); capture = null; buttons(); if (s.length > 5) { const t = { type: 'live', hand: 'B', curves: [{ s }], res: C.analyse(s) }; save(t); askName([t]); } return; }
   if (!ready()) return; peak = 0; capture = { s: [] }; buttons();
 };
 $('zero').onclick = () => peak = 0;
@@ -356,9 +403,10 @@ let atts = [];
 $('mgo').onclick = () => {
   if (capture) { capture = null; return buttons(); }
   if (!ready()) return; sound(); beep(880, .25); buzz(80); peak = 0;
-  let up = false, low = 0;
+  let up = 0, low = 0, held = false; const hold = S.hold;
   capture = { max: true, s: [], at: performance.now(), goal: (S.hand === 'L' ? 44 : 50) + Math.random() * 3, on() {
-    if (kg > 5) up = true;
+    if (kg > 5) up ||= now;
+    if (hold && up && !held && now - up >= hold + .5) { held = true; beep(1318, .4); buzz(200); }
     if (up && kg < Math.max(2, peak * .15)) low ||= now; else low = 0;
     if (up && low && now - low > .8 || now - capture.s[0][0] > 60) finish();
   } };
@@ -366,75 +414,181 @@ $('mgo').onclick = () => {
 };
 function finish() {
   const s = rel(capture.s), r = C.analyse(s); capture = null; beep(520, .2); buttons();
-  atts.push({ hand: S.hand, s, res: r }); drawMax();
+  const m = S.hold ? C.bestMean(s, S.hold) : null;
+  atts.push({ hand: S.hand, grip: S.grip, hold: S.hold, mean: m, s, res: r }); drawMax();
+  if (S.hold && m === null) return say(`Tirata più corta di ${S.hold} s: non posso calcolare la media.`, 7000);
   if (r.hz < 40) say(`Il dispositivo manda circa ${Math.round(r.hz)} misure al secondo: il picco breve e la RFD risultano sottostimati.`, 8000);
 }
-const best = h => atts.filter(a => a.hand === h).reduce((b, a) => !b || a.res.peak > b.res.peak ? a : b, null);
+const same = a => key(a.grip) === key(S.grip) && a.hold === S.hold;
+const best = (h, l = atts.filter(same)) => l.filter(a => a.hand === h).reduce((b, a) => !b || val(a) > val(b) ? a : b, null);
+const val = a => a.hold ? a.mean ?? 0 : a.res.peak;
+const key = g => String(g || '').trim().toLowerCase();
 const cell = (k, v, u = '') => `<div>${k}<strong>${v}</strong>${u}</div>`;
 function sumMax(R, L, B, bw) {
-  let h = '';
-  for (const [k, a] of [['Destra', R], ['Sinistra', L], ['Due mani', B]]) if (a) h += cell(k, f1(a.res.peak) + ' kg', bw ? f1(100 * a.res.peak / bw, 0) + '% del peso corporeo' : 'picco');
-  if (R && L) h += cell('Simmetria (LSI)', f1(C.lsi(R.res.peak, L.res.peak), 0) + '%', R.res.peak === L.res.peak ? 'pari' : 'più debole: ' + (R.res.peak < L.res.peak ? 'destra' : 'sinistra'));
+  let h = ''; const n = (R || L || B)?.hold;
+  for (const [k, a] of [['Destra', R], ['Sinistra', L], ['Due mani', B]]) if (a) h += cell(k + (n ? `, media ${f1(n, 0)} s` : ''), f1(val(a)) + ' kg', bw ? f1(100 * val(a) / bw, 0) + '% del peso corporeo' : n ? 'picco ' + f1(a.res.peak) + ' kg' : 'picco');
+  if (R && L && val(R) && val(L)) h += cell('Simmetria (LSI)', f1(C.lsi(val(R), val(L)), 0) + '%', val(R) === val(L) ? 'pari' : 'più debole: ' + (val(R) < val(L) ? 'destra' : 'sinistra'));
   return h;
 }
-const attInfo = a => `RFD ${f1(a.res.rfd, 0)} kg/s` + (a.res.mean7 ? ` · media 7 s ${f1(a.res.mean7)} kg` : '');
+const attInfo = a => esc(a.grip || 'Presa non indicata') + `<br>picco ${f1(a.res.peak)} kg · RFD ${f1(a.res.rfd, 0)} kg/s` + (a.res.mean7 && a.hold !== 7 ? ` · media 7 s ${f1(a.res.mean7)} kg` : '');
 function drawMax() {
   $('msum').innerHTML = sumMax(best('R'), best('L'), best('B'), S.bw);
-  $('matt').innerHTML = atts.map((a, i) => `<div class="att"><span>${HAND[a.hand]}<br><span class="soft">${attInfo(a)}</span></span><strong>${f1(a.res.peak)} kg</strong><button data-i="${i}">Scarta</button></div>`).reverse().join('');
+  $('matt').innerHTML = atts.map((a, i) => `<div class="att"><span>${HAND[a.hand]}<br><span class="soft">${attInfo(a)}</span></span><strong>${f1(a.hold ? a.mean : a.res.peak)} kg</strong><button data-i="${i}">Scarta</button></div>`).reverse().join('');
   $('msave').hidden = !atts.length;
+  $('mhelp').textContent = S.hold ? `Tira al massimo per ${S.hold} s: un suono ti avvisa quando puoi rilasciare. Conta la miglior media su ${S.hold} s.` : 'Tira al massimo: il tentativo si chiude da solo quando rilasci.';
 }
 $('matt').onclick = e => { const b = e.target.closest('button'); if (b) { atts.splice(+b.dataset.i, 1); drawMax(); } };
-$('msave').onclick = () => { save({ type: 'max', curves: atts }); atts = []; drawMax(); };
+$('msave').onclick = () => {
+  const g = new Map(); for (const a of atts) { const k = key(a.grip) + '|' + a.hold; g.has(k) ? g.get(k).push(a) : g.set(k, [a]); }
+  const o = [...g.values()].map(l => ({ type: 'max', grip: l[0].grip, hold: l[0].hold, curves: l })); o.forEach(t => save(t)); atts = []; drawMax(); if (o.length === 1) askName(o);
+};
+$('grip').onchange = () => { S.grip = $('grip').value.trim() || 'Tacca 20 mm'; $('grip').value = S.grip; keep(); drawMax(); grips(); };
+$('hold').onchange = () => { S.hold = Math.round(lim('hold')); $('hold').value = S.hold; keep(); drawMax(); };
+function grips() {
+  const m = new Map(); for (const g of [S.grip, ...tests.map(t => t.grip), ...S.sessions.flatMap(x => x.blocks.map(b => b.grip))]) if (g && !m.has(key(g))) m.set(key(g), g);
+  $('grips').innerHTML = [...m.values()].map(g => `<option value="${esc(g)}">`).join('');
+}
+const maxes = () => tests.filter(t => t.type === 'max' && !!t.sim === (src.kind === 'sim')).sort((a, b) => b.id - a.id);
+// Massimale di una mano su una presa: picco, oppure miglior media su n secondi (prima i test fatti per quella durata)
+function refMax(grip, hand, n) {
+  const l = maxes().filter(t => key(t.grip) === key(grip)), get = t => Math.max(0, ...t.curves.filter(c => c.hand === hand).map(c => (n ? C.bestMean(c.s, n) : c.res.peak) || 0));
+  for (const o of n ? [l.filter(t => t.hold === n), l] : [l.filter(t => !t.hold), l]) for (const t of o) { const v = get(t); if (v > 0) return { v, t }; }
+  return null;
+}
 function lastMax(h) {
-  const t = tests.filter(t => t.type === 'max' && !!t.sim === (src.kind === 'sim')).sort((a, b) => b.id - a.id);
-  for (const x of t) { const p = x.curves.filter(c => c.hand === h).map(c => c.res.peak); if (p.length) return Math.max(...p); }
+  for (const x of maxes().filter(t => !t.hold)) { const p = pk(x, h); if (p) return { v: p, t: x }; }
   return null;
 }
 
-/* ---------- ripetute e forza critica ---------- */
-const PH = { prep: 'Preparati', work: 'Tira', rest: 'Pausa', setrest: 'Pausa tra le serie' };
-const lim = (id) => { const e = $(id), v = Number(e.value); return Math.min(+e.max, Math.max(+e.min, Number.isFinite(v) ? v : +e.min)); };
-$('rgo').onclick = () => {
-  if (run) return endRun(false);
-  if (!ready()) return; sound(); readForm();
-  const cf = S.mode === 'cf';
-  const cfg = cf ? { prep: 5, work: 7, rest: 3, reps: 24, sets: 1, setRest: 0, target: 0 } : { prep: 5, work: S.work, rest: S.rest, reps: S.nreps, sets: S.sets, setRest: S.setrest, target: S.target };
-  run = { cf, cfg, p: C.phases(cfg), i: 0, t: performance.now(), cur: [], done: [], all: [], hand: S.hand }; peak = 0;
+/* ---------- esecuzione di ripetute, forza critica e sedute ---------- */
+const PH = { prep: 'Preparati', work: 'Tira', rest: 'Pausa', setrest: 'Pausa tra le serie', blockrest: 'Pausa tra i blocchi', end: 'Finita, salvo tra' };
+const lim = (id) => { const e = $(id), v = Number(e.value); return Math.min(+e.max, Math.max(+e.min, e.value !== '' && Number.isFinite(v) ? v : +e.min)); };
+const wall = () => performance.now() / 1000;
+const clock = s => s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : String(s);
+function begin(o) {
   if (src.kind === 'ble' && performance.now() - src.startT > 60000) start().catch(() => {});
-  $('phase').hidden = false; $('rres').hidden = false; $('rsum').innerHTML = ''; drawReps(); buttons(); tick(); run.iv = setInterval(tick, 50);
-};
-function runSample() { run.all.push([now, kg]); if (run.p[run.i]?.k === 'work') run.cur.push([now, kg]); }
-function closeRep() { const p = run.p[run.i]; if (p.k === 'work') { run.done.push({ ...C.rep(run.cur), rep: p.rep, set: p.set }); run.cur = []; drawReps(); } }
-function tick() {
-  const e = (performance.now() - run.t) / 1000;
-  while (run.i < run.p.length && e >= run.p[run.i].t1) {
-    closeRep(); run.i++; run.beep = null; const n = run.p[run.i];
-    if (n?.k === 'work') { beep(1046, .3); buzz(150); } else { beep(440, .3); buzz([60, 60, 60]); }
-  }
-  if (run.i >= run.p.length) return endRun(true);
-  const p = run.p[run.i], left = Math.ceil(p.t1 - e);
-  if (p.k !== 'work' && left <= 3 && run.beep !== left) { run.beep = left; beep(660, .08); }
-  $('phase').className = p.k; $('phn').textContent = PH[p.k] + (p.rep ? ` · ${p.rep}/${run.cfg.reps}` : '') + (run.cfg.sets > 1 && p.set ? ` · serie ${p.set}/${run.cfg.sets}` : '');
-  $('pht').textContent = left >= 60 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : left;
+  run = { notice: 0, count: 3, i: 0, done: [], all: [], due: [], sim: src.kind === 'sim', ...o }; peak = 0;
+  run.items.forEach((x, i) => x.u = i); // u = identita' della tirata, per sostituirla se si rifa'
+  if (run.kind !== 'cf') run.items.push({ k: 'end', dur: 30 });
+  run.items[0].a = wall(); run.plan = run.items.filter(x => x.k === 'work').length;
+  $('phase').hidden = false; $('rres').hidden = $('reps').hidden = $('rleg').hidden = false; $('rsum').innerHTML = ''; $('pause').hidden = $('skip').hidden = $('redo').hidden = run.kind === 'cf';
+  document.querySelector('main').scrollTop = 0; drawReps(); buttons(); enter(); tick(); run.iv = setInterval(tick, 50);
 }
-const barHtml = (d, target) => { const m = Math.max(1, target || 0, ...d.map(r => r.mean)); return d.map(r => `<i class="${target && r.mean < target * .95 ? 'low' : ''}" style="height:${(100 * r.mean / m).toFixed(1)}%" title="${f1(r.mean)} kg"></i>`).join(''); };
-function drawReps() { $('reps').innerHTML = barHtml(run.done, run.cfg.target); $('rleg').textContent = 'Forza media di ogni ripetizione.' + (run.cfg.target ? ` In rosa quelle sotto il 95% di ${f1(run.cfg.target)} kg.` : ''); }
+$('rgo').onclick = () => {
+  if (!ready()) return; sound(); readForm();
+  const cf = S.mode === 'cf', c = cf ? { prep: 5, work: 7, rest: 3, reps: 24, sets: 1, setRest: 0, target: 0 } : { prep: 5, work: S.work, rest: S.rest, reps: S.nreps, sets: S.sets, setRest: S.setrest, target: S.target };
+  begin({ kind: cf ? 'cf' : 'rep', cfg: c, hand: S.hand, items: C.phases(c).map(p => ({ ...p, hand: S.hand, target: c.target, tol: 5, reps: c.reps, sets: c.sets })) });
+};
+// Ogni misura e' assegnata alla tirata in base all'orario del dispositivo (run.all e' gia' sull'orologio del telefono)
+function measure(p) {
+  let j = run.all.length; while (j > 0 && run.all[j - 1][0] > p.b) j--;
+  let i = j; while (i > 0 && run.all[i - 1][0] >= p.a) i--;
+  const s = run.all.slice(i, j);
+  return { ...C.rep(s), band: C.inBand(s, p.target, p.tol), u: p.u, rep: p.rep, set: p.set, block: p.block, hand: p.hand, grip: p.grip, target: p.target, tol: p.tol, work: p.dur, cut: p.b - p.a < p.dur - .1 };
+}
+function enter() {
+  const p = run.items[run.i]; run.said = null; run.warned = false; run.outT = 0;
+  run.next = run.items.slice(run.i).find(x => x.k === 'work'); drawNext();
+  if (run.i === 0 || !p) return;
+  if (p.k === 'end') { beep(784, .5); buzz(400); } else if (p.k === 'work') { beep(1046, .4); buzz(150); } else { beep(440, .35); buzz([60, 60, 60]); }
+}
+function advance(t) { // chiude la fase corrente all'istante t
+  const p = run.items[run.i]; p.b = t;
+  if (p.k === 'work') run.due.push(p);
+  run.i++; if (run.items[run.i]) run.items[run.i].a = t;
+  enter();
+}
+function tick() {
+  if (!run || run.ending) return;
+  const t = wall(), wait = src.lag + .3;
+  if (run.paused) { run.items[run.i].a += t - run.paused; run.paused = t; }
+  while (run.due.length && t > run.due[0].b + wait) { run.done.push(measure(run.due.shift())); drawReps(); }
+  while (run.items[run.i] && t >= run.items[run.i].a + run.items[run.i].dur) advance(run.items[run.i].a + run.items[run.i].dur);
+  const p = run.items[run.i]; if (!p) return endRun(true);
+  const rem = p.a + p.dur - t, left = Math.ceil(rem);
+  if (!run.paused && run.next && p.k !== 'work') {
+    if (run.notice > run.count && run.said === null && left === run.notice && p.dur > run.notice) { run.said = 'n'; beep(988, .12); setTimeout(() => beep(1318, .2), 160); buzz([100, 80, 100]); }
+    if (left <= run.count && left > 0 && run.said !== left) { run.said = left; beep(660, .1); }
+  }
+  if (p.k === 'work' && S.band && p.target && t - p.a > 1.5 && rem > .3) {
+    const o = outOf(p, kg); if (!o) run.outT = 0; else if (!run.outT) run.outT = t; else if (t - run.outT > .6) { run.outT = t + .3; beep(o < 0 ? 262 : 1760, .1); }
+  }
+  $('phase').className = p.k;
+  $('phn').textContent = run.paused ? 'In pausa' : p.k === 'work' ? `Tira · ${HAND[p.hand]}` : PH[p.k];
+  $('pht').textContent = clock(left);
+  $('skip').textContent = p.k === 'end' ? 'Salva ora' : 'Salta'; $('redo').disabled = lastPull() < 0;
+  $('pause').textContent = run.paused ? 'Riprendi' : 'Pausa'; $('pause').disabled = p.k === 'work';
+}
+function drawNext() {
+  const p = run.next, n = run.items[run.i]?.k === 'work'; $('stop').hidden = run.items[run.i]?.k === 'end'; $('adj').hidden = !p || !p.target || n;
+  $('next').textContent = p ? `${n ? '' : 'Prossima: '}${HAND[p.hand]}${p.target ? ', ' + f1(p.target) + ' kg' : ', al massimo'}${p.grip ? ', ' + p.grip : ''}. Ripetizione ${p.rep} di ${p.reps}${p.sets > 1 ? `, serie ${p.set} di ${p.sets}` : ''}${run.ses?.blocks.length > 1 ? `, blocco ${p.block + 1} di ${run.ses.blocks.length}` : ''}.` : run.items[run.i]?.k === 'end' ? 'Se l\'ultima tirata non è riuscita, premi Rifai ultima.' : '';
+}
+// Tirata da rifare: quella in corso, oppure l'ultima fatta
+const lastPull = () => { let k = run.i; while (k >= 0 && run.items[k]?.k !== 'work') k--; return k; };
+$('redo').onclick = () => {
+  if (!run || run.ending) return;
+  if (!src.kind) return say('Prima riconnetti il dispositivo.');
+  let k = lastPull(); if (k < 0) return;
+  const u = run.items[k].u; run.paused = 0;
+  run.done = run.done.filter(x => x.u !== u); run.due = run.due.filter(x => x.u !== u); // la misura vecchia viene sostituita
+  run.items = run.items.filter((x, i) => !(x.redo && i >= k)); // premuto di nuovo: torna indietro di un'altra tirata
+  run.items.splice(k, 0, { k: 'prep', dur: 5, redo: true, a: wall() });
+  run.i = k; enter(); drawReps(); tick();
+};
+$('pause').onclick = () => { if (!run || run.ending) return; if (run.paused) { if (!src.kind) return say('Prima riconnetti il dispositivo.'); run.paused = 0; } else run.paused = wall(); tick(); };
+$('skip').onclick = () => { if (!run || run.ending) return; run.paused = 0; advance(wall()); tick(); };
+$('stop').onclick = () => run && ask('Interrompere? Quello che hai fatto finora viene salvato.', 'Interrompi', () => endRun(false));
+// Cambia il carico della prossima tirata e delle successive della stessa mano nel blocco
+$('adj').onclick = e => { const b = e.target.closest('button'), p = run?.next; if (!b || !p) return; for (const x of run.items.slice(run.i)) if (x.k === 'work' && x.hand === p.hand && x.block === p.block && x.target) x.target = Math.max(.5, x.target + Number(b.dataset.a)); drawNext(); };
+const isLow = r => r.target && Math.abs(r.mean - r.target) > r.target * r.tol / 100;
+const barHtml = d => { const m = Math.max(1, ...d.map(r => Math.max(r.mean, r.target || 0))); return d.map(r => `<i class="${isLow(r) ? 'low' : ''}" style="height:${(100 * r.mean / m).toFixed(1)}%" title="${f1(r.mean)} kg"></i>`).join(''); };
+function drawReps() { $('reps').innerHTML = barHtml(run.done); $('rleg').textContent = `Forza media di ogni tirata: ${run.done.length} di ${run.plan}.` + (run.items.some(x => x.target) ? ' In rosa quelle fuori fascia.' : ''); }
 function runSum(t) {
   const d = t.reps, n = t.cfg.reps * t.cfg.sets, m = d.length ? d.reduce((a, r) => a + r.mean, 0) / d.length : null;
   let h = '';
   if (t.type === 'cf') h += t.res.cf ? cell('Forza critica', f1(t.res.cf) + ' kg', t.bw ? f1(100 * t.res.cf / t.bw, 0) + '% del peso corporeo' : '') + cell('Riserva W′', f1(t.res.w, 0) + ' kg·s', 'lavoro sopra la forza critica') : cell('Forza critica', '–', 'serve la prova completa');
   h += cell('Forza media', f1(m) + ' kg', d.length + ' ripetizioni su ' + n);
   if (d.length > 1 && d[0].mean > 0) h += cell('Calo', f1(100 * (1 - d[d.length - 1].mean / d[0].mean), 0) + '%', 'dalla prima all\'ultima');
-  return h;
+  return `<div class="pair">${h}</div>`;
+}
+// Riepilogo di una seduta: per ogni blocco e mano, previsto e fatto
+function sesSum(t) {
+  const imp = h => t.reps.filter(r => r.hand === h).reduce((a, r) => a + r.imp, 0);
+  let o = '<div class="pair">' + cell('Tirate', `${t.reps.length} su ${Number(t.plan)}`, t.reps.some(r => r.target) ? t.reps.filter(r => r.target && !isLow(r)).length + ' in fascia' : '');
+  for (const h of ['L', 'R', 'B']) if (imp(h)) o += cell('Lavoro ' + HAND[h].toLowerCase(), f1(imp(h), 0) + ' kg·s');
+  o += '</div>';
+  for (const b of [...new Set(t.reps.map(r => r.block))]) {
+    const q = t.reps.filter(r => r.block === b);
+    o += `<h3>Blocco ${Number(b) + 1}: ${esc(q[0].grip)}, ${f1(q[0].work, 0)} s</h3><div class="bars">${barHtml(q)}</div><div class="scroll"><table><thead><tr><th>Serie</th><th>Mano</th><th>Previsto</th><th>Fatto</th><th>In fascia</th></tr></thead><tbody>` +
+      q.map(r => `<tr><td>${Number(r.set)}.${Number(r.rep)}</td><td>${HAND[r.hand]}</td><td>${r.target ? f1(r.target) : 'max'}</td><td class="${isLow(r) ? 'bad' : ''}">${f1(r.mean)}${r.cut ? ' (tagliata)' : ''}</td><td>${r.band === null ? '–' : f1(r.band, 0) + '%'}</td></tr>`).join('') + '</tbody></table></div>';
+  }
+  return o + '<p class="soft" style="margin-top:10px">Forza in kg. "Fatto" è la media sopra metà del picco; "In fascia" esclude il primo secondo.</p>';
 }
 function endRun(full) {
-  const r = run; clearInterval(r.iv); run = null; $('phase').hidden = true; buttons();
-  if (full) { beep(784, .5); buzz(400); }
-  if (!r.done.length) { $('rres').hidden = true; return; }
-  const t = { type: r.cf ? 'cf' : 'rep', hand: r.hand, cfg: r.cfg, reps: r.done, res: r.cf ? C.critical(r.done, r.cfg.reps) || {} : {}, curves: [{ hand: r.hand, s: C.thin(rel(r.all), 20) }], full };
-  save(t); $('rsum').innerHTML = runSum(t); $('rres').scrollIntoView({ block: 'end' });
+  const r = run; if (!r || r.ending) return; const atEnd = r.items[r.i]?.k === 'end'; full ||= atEnd;
+  clearInterval(r.iv); r.ending = true; r.paused = 0;
+  const p = r.items[r.i]; if (p?.k === 'work') { p.b = Math.min(wall(), p.a + p.dur); if (p.b - p.a > .5) r.due.push(p); }
+  if (full && r.kind === 'cf') { beep(784, .5); buzz(400); }
+  $('phase').className = ''; $('phn').textContent = 'Salvataggio…'; $('pht').textContent = '';
+  setTimeout(() => { // attende le ultime misure in viaggio, poi ricalcola
+    r.done.push(...r.due.map(measure)); drawReps();
+    const lastB = Math.max(...r.items.filter(x => x.k === 'work' && x.b).map(x => x.b)); if (full) r.all = r.all.filter(x => x[0] <= lastB + 2); run = null; $('phase').hidden = true; buttons();
+    if (!r.done.length) { $('rres').hidden = true; return; }
+    const t0 = r.all.length ? r.all[0][0] : 0, s = r.all.map(x => [+(x[0] - t0).toFixed(3), +x[1].toFixed(2)]);
+    const t = { type: r.kind, sim: r.sim, hand: r.hand, reps: r.done, full, res: r.kind === 'cf' ? C.critical(r.done, r.cfg.reps) || {} : {}, curves: [{ hand: r.hand || 'B', s: C.thin(s, r.kind === 'ses' ? 10 : 20) }] };
+    if (r.kind === 'ses') { t.name = r.ses.name; t.plan = r.plan; } else t.cfg = r.cfg;
+    save(t); askName([t]); $('rsum').innerHTML = r.kind === 'ses' ? sesSum(t) : runSum(t); $('reps').hidden = $('rleg').hidden = r.kind === 'ses'; $('rres').scrollIntoView({ block: 'start' });
+  }, 1000 * Math.min(2, src.lag + .4));
 }
-function abort(why) { if (why && (run || capture)) setTimeout(() => say(why), 0); capture = null; if (run) endRun(false); buttons(); }
+function abort() { capture = null; if (run) endRun(false); buttons(); }
+function dropped() { // connessione persa: le sedute vanno in pausa, il resto si interrompe
+  capture = null;
+  if (run && !run.ending && run.items[run.i]?.k === 'end') endRun(true);
+  else if (run && !run.ending && run.kind !== 'cf') { if (run.items[run.i]?.k === 'work') advance(wall()); if (!run.items[run.i]) return endRun(true); run.paused = wall(); tick(); say('Connessione persa: ho messo in pausa.', 0); }
+  else if (run) { endRun(false); say('Connessione persa: prova interrotta.', 0); }
+  buttons();
+}
+function ask(t, y, f) { $('dlgt').textContent = t; $('dlgy').textContent = y; $('dlgy').onclick = () => { $('dlg').close(); f(); }; $('dlg').showModal(); }
 
 const FI = ['work', 'rest', 'nreps', 'sets', 'setrest', 'target'];
 function readForm() { for (const i of FI) { S[i] = lim(i); if (i !== 'target') S[i] = Math.round(S[i]); $(i).value = S[i]; } keep(); }
@@ -442,19 +596,106 @@ for (const i of FI) { $(i).value = S[i]; $(i).onchange = readForm; }
 function modes() {
   document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
   document.querySelectorAll('.hand').forEach(g => g.innerHTML = ['L', 'R', 'B'].map(h => `<button data-h="${h}" aria-pressed="${S.hand === h}">${HAND[h]}</button>`).join(''));
+  $('quick').hidden = S.mode === 'ses'; $('slist').hidden = S.mode !== 'ses' || !!ed; $('sedit').hidden = S.mode !== 'ses' || !ed; $('mode').hidden = !!ed;
+  $('panel').hidden = view === 'hist' || view === 'set' || view === 'rep' && !!ed;
   $('rform').hidden = S.mode === 'cf'; $('cfinfo').hidden = S.mode !== 'cf';
   const m = lastMax(S.hand);
-  $('pct').innerHTML = m ? `<span class="soft" style="flex-basis:100%">Dal tuo ultimo massimo (${f1(m)} kg):</span>` + [40, 60, 80, 90].map(q => `<button style="flex:1 1 60px" data-k="${(m * q / 100).toFixed(1)}">${q}%</button>`).join('') : '';
+  $('pct').innerHTML = m ? `<span class="soft" style="flex-basis:100%">Dal tuo ultimo picco (${f1(m.v)} kg${m.t.grip ? ', ' + esc(m.t.grip) : ''}):</span>` + [40, 60, 80, 90].map(q => `<button style="flex:1 1 60px" data-k="${(m.v * q / 100).toFixed(1)}">${q}%</button>`).join('') : '';
+  if (S.mode === 'ses' && !ed) drawSes(); grips();
 }
-$('mode').onclick = e => { const b = e.target.closest('button'); if (b) { S.mode = b.dataset.m; keep(); modes(); } };
+$('mode').onclick = e => { const b = e.target.closest('button'); if (b) { S.mode = b.dataset.m; $('rres').hidden = true; keep(); modes(); } };
 document.querySelectorAll('.hand').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) { S.hand = b.dataset.h; keep(); modes(); buttons(); } });
 $('pct').onclick = e => { const b = e.target.closest('button'); if (b) { $('target').value = b.dataset.k; readForm(); } };
 
+/* ---------- sedute: elenco ed editor ---------- */
+const HM = { AR: 'Alternate a ogni ripetizione', AS: 'Alternate a ogni serie', L: 'Solo sinistra', R: 'Solo destra', B: 'Due mani insieme' };
+const BM = { mean: '% della media su N secondi', peak: '% della forza di picco', man: '% di un valore scritto', bw: '% del peso corporeo', kg: 'Chili fissi', max: 'Al massimo, senza obiettivo' };
+const LM = { same: 'Uguale per tutte', step: 'A progressione', each: 'Diverso per ripetizione' };
+let ed = null;
+// Riferimento per la percentuale: { v: kg, t: descrizione } oppure null se manca
+function refOf(b, h) {
+  if (b.base === 'man') return b.man[h] ? { v: b.man[h], t: 'valore scritto' } : null;
+  if (b.base === 'bw') return S.bw ? { v: S.bw, t: 'peso corporeo' } : null;
+  const m = refMax(b.grip, h, b.base === 'mean' ? b.n : 0);
+  return m && { v: m.v, t: (b.base === 'mean' ? `media ${f1(b.n, 0)} s` : 'picco') + ' del ' + new Date(m.t.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) };
+}
+const kgAt = (b, h, i) => b.base === 'max' ? 0 : b.base === 'kg' ? C.loadAt(b, i) : (refOf(b, h)?.v || 0) * C.loadAt(b, i) / 100;
+const lacks = b => b.base === 'max' || b.base === 'kg' ? [] : C.handsOf(b).filter(h => !refOf(b, h));
+const mins = s => s < 60 ? f1(s, 0) + ' s' : Math.round(s / 60) + ' min';
+const len = x => C.total(C.buildSession(x, () => 0, 10));
+function drawSes() {
+  $('sitems').innerHTML = S.sessions.map(x => `<div class="ses" data-id="${x.id}"><b>${esc(x.name)}</b><p class="soft">${mins(len(x))} · ${x.blocks.map(b => `${esc(b.grip)}: ${b.sets} × ${b.reps} da ${f1(b.work, 0)} s`).join(' · ')}</p><div class="row"><button class="main" data-a="go">Avvia</button><button data-a="ed">Modifica</button><button data-a="cp">Duplica</button><button data-a="rm">Elimina</button></div></div>`).join('') || '<p>Nessuna seduta. Creane una: scegli presa, tempi, mani e carichi, poi avviala con un tocco.</p>';
+}
+const newId = () => Math.max(Date.now(), ...S.sessions.map(x => x.id + 1));
+$('sitems').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const x = S.sessions.find(q => q.id === +b.closest('.ses').dataset.id);
+  if (b.dataset.a === 'go') goSes(x);
+  if (b.dataset.a === 'ed') edit(x);
+  if (b.dataset.a === 'cp') { S.sessions.push(C.normSession({ ...structuredClone(x), id: newId(), name: x.name.slice(0, 32) + ' (copia)' })); keep(); drawSes(); }
+  if (b.dataset.a === 'rm') ask(`Eliminare la seduta "${x.name}"? Le prove già fatte restano nello storico.`, 'Elimina', () => { S.sessions = S.sessions.filter(q => q !== x); keep(); drawSes(); });
+};
+function goSes(x) {
+  if (!ready()) return;
+  for (const [i, b] of x.blocks.entries()) {
+    const l = lacks(b);
+    if (l.length) return say(b.base === 'bw' ? 'Manca il peso corporeo: scrivilo in Altro.' : b.base === 'man' ? `Blocco ${i + 1}: scrivi il valore di riferimento.` : `Manca il massimale di ${b.grip}, ${l.map(h => HAND[h].toLowerCase()).join(' e ')}: fai il test in Massima${b.base === 'mean' ? ` con tenuta ${f1(b.n, 0)} s` : ''}, oppure scrivi un valore a mano.`, 9000);
+    if (!C.pauses(b).ok) return say(`Blocco ${i + 1}: i tempi non tornano, controlla recupero e ritardo.`, 7000);
+  }
+  sound(); begin({ kind: 'ses', ses: x, notice: Math.round(x.notice), count: x.count, items: C.buildSession(x, kgAt, 10) });
+}
+function edit(x) { ed = structuredClone(x); $('rres').hidden = true; $('sname').value = ed.name; $('snotice').value = ed.notice; $('scount').value = ed.count; drawBlocks(); modes(); document.querySelector('main').scrollTop = 0; }
+$('snew').onclick = () => edit(C.normSession({ id: newId(), name: 'Nuova seduta', blocks: [{ grip: S.grip }] }));
+$('scancel').onclick = () => { ed = null; modes(); };
+$('ssave').onclick = () => { ed.name = $('sname').value; ed.notice = lim('snotice'); ed.count = lim('scount'); const x = C.normSession(ed), i = S.sessions.findIndex(q => q.id === x.id); i < 0 ? S.sessions.push(x) : S.sessions[i] = x; ed = null; keep(); modes(); say('Seduta salvata.'); };
+$('badd').onclick = () => { ed.blocks.push(structuredClone(ed.blocks[ed.blocks.length - 1])); drawBlocks(); };
+const opt = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
+function drawBlocks() {
+  $('blocks').innerHTML = ed.blocks.map((b, i) => {
+    const F = (f, t, a = '') => `<label>${t}<input data-f="${f}" id="b${i}-${f}" type="number" inputmode="decimal" step="any" value="${f.split('.').reduce((o, k) => o[k], b) ?? ''}" ${a}></label>`;
+    const Q = (f, t, o, w) => `<label${w ? ' style="grid-column:1/-1"' : ''}>${t}<select data-f="${f}" id="b${i}-${f}">${opt(o, b[f])}</select></label>`;
+    const alt = b.hands === 'AR' || b.hands === 'AS', u = b.base === 'kg' ? 'kg' : '%', H = C.handsOf(b);
+    return `<fieldset class="blk" data-i="${i}"><h3>Blocco ${i + 1}</h3><div class="form"><label style="grid-column:1/-1">Presa<input data-f="grip" id="b${i}-grip" list="grips" maxlength="40" autocomplete="off" value="${esc(b.grip)}"></label>
+      ${Q('hands', 'Mani', HM, true)}${alt ? Q('first', 'Parte la', { L: 'Sinistra', R: 'Destra' }) : ''}
+      ${F('work', 'Lavoro (s)')}${F('rec', alt || b.hands !== 'B' ? 'Recupero per mano (s)' : 'Recupero (s)')}${b.hands === 'AR' ? F('delay', 'Ritardo dell\'altra mano (s)', 'placeholder="a metà"') : ''}
+      ${F('reps', alt ? 'Ripetizioni per mano' : 'Ripetizioni')}${F('sets', b.hands === 'AS' ? 'Serie per mano' : 'Serie')}${F('setRest', 'Pausa tra le serie (s)')}${i < ed.blocks.length - 1 ? F('after', 'Pausa dopo il blocco (s)') : ''}
+      ${Q('base', 'Carico calcolato su', BM, true)}${b.base === 'mean' ? F('n', 'N secondi') : ''}${b.base === 'man' ? H.map(h => F('man.' + h, `Massimale ${HAND[h].toLowerCase()} (kg)`)).join('') : ''}
+      ${b.base === 'max' ? '' : Q('mode', 'Carico delle ripetizioni', LM, true) + (b.mode === 'each' ? b.loads.map((_, k) => F('loads.' + k, `Ripetizione ${k + 1} (${u})`)).join('') : F('load', b.mode === 'step' ? `Prima ripetizione (${u})` : `Carico (${u})`)) + (b.mode === 'step' ? F('step', `Aumento a ripetizione (${u})`) : '') + F('tol', 'Tolleranza (± %)')}
+      </div><p class="calc" data-c></p><div class="row"><button data-a="up"${i ? '' : ' disabled'}>Su</button><button data-a="dn"${i < ed.blocks.length - 1 ? '' : ' disabled'}>Giù</button><button data-a="cp">Duplica</button><button data-a="rm"${ed.blocks.length > 1 ? '' : ' disabled'}>Elimina</button></div></fieldset>`;
+  }).join(''); derive();
+}
+function derive() { // righe calcolate: pause reali e chili per mano
+  ed.blocks.forEach((b, i) => {
+    const P = C.pauses(b), H = C.handsOf(b); let o = '';
+    if (b.hands === 'AR') o += P.ok ? `Ciclo: ${HAND[H[0]].toLowerCase()} ${f1(b.work, 0)} s, pausa <strong>${f1(P.a)} s</strong>, ${HAND[H[1]].toLowerCase()} ${f1(b.work, 0)} s, pausa <strong>${f1(P.z)} s</strong>. Ogni mano recupera ${f1(b.rec, 0)} s.` : `<span class="bad">${P.why === 'rec' ? `Il recupero per mano deve essere almeno ${f1(b.work, 0)} s: intanto lavora l'altra.` : `Con questo recupero il ritardo può essere al massimo ${f1(P.max, 0)} s.`}</span>`;
+    if (b.base !== 'max' && b.base !== 'kg') for (const h of H) { const m = refOf(b, h); o += `<br>${HAND[h]}: ` + (m ? `<strong>${Array.from({ length: b.reps }, (_, k) => f1(kgAt(b, h, k))).join(' · ')} kg</strong> (${m.t}: ${f1(m.v)} kg)` : `<span class="bad">${b.base === 'bw' ? 'manca il peso corporeo, scrivilo in Altro' : b.base === 'man' ? 'scrivi il massimale' : 'manca il test su questa presa'}</span>`); }
+    if (b.base === 'kg' && b.mode === 'step') o += `<br><strong>${Array.from({ length: b.reps }, (_, k) => f1(kgAt(b, 'B', k))).join(' · ')} kg</strong>`;
+    $('blocks').children[i].querySelector('[data-c]').innerHTML = o.replace(/^<br>/, '');
+  });
+  $('stot').textContent = `Durata prevista: ${mins(len(ed))}, ${C.buildSession(ed, () => 0, 0).filter(x => x.k === 'work').length} tirate.`;
+}
+$('blocks').onchange = e => {
+  const f = e.target.dataset.f; if (!f) return; const i = +e.target.closest('.blk').dataset.i, b = structuredClone(ed.blocks[i]), k = f.split('.');
+  const v = e.target.tagName === 'SELECT' || f === 'grip' ? e.target.value : e.target.value === '' ? null : Number(e.target.value);
+  if (k.length > 1) b[k[0]][k[1]] = v; else b[f] = v;
+  if (v === null && f !== 'delay') { e.target.value = f.split('.').reduce((o, q) => o[q], ed.blocks[i]); return; }
+  if (f === 'base' && (v === 'kg') !== (ed.blocks[i].base === 'kg')) { b.load = v === 'kg' ? 20 : 80; b.step = v === 'kg' ? 2 : 5; b.loads = []; }
+  ed.blocks[i] = C.normBlock(b);
+  if (e.target.tagName === 'SELECT' || f === 'reps' && b.mode === 'each') { drawBlocks(); $(e.target.id)?.focus({ preventScroll: true }); }
+  else { e.target.value = f.split('.').reduce((o, q) => o[q], ed.blocks[i]) ?? ''; derive(); }
+};
+$('blocks').onclick = e => {
+  const a = e.target.closest('button')?.dataset.a; if (!a) return; const i = +e.target.closest('.blk').dataset.i, l = ed.blocks;
+  if (a === 'up') l.splice(i - 1, 0, l.splice(i, 1)[0]); if (a === 'dn') l.splice(i + 1, 0, l.splice(i, 1)[0]);
+  if (a === 'cp') l.splice(i + 1, 0, structuredClone(l[i])); if (a === 'rm') l.splice(i, 1); drawBlocks();
+};
+
 /* ---------- storico ---------- */
 const when = t => new Date(t.date).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const pkv = (t, h) => { const p = t.curves.filter(c => c.hand === h).map(val); return p.length ? Math.max(...p) : null; };
 const pk = (t, h) => { const p = t.curves.filter(c => c.hand === h).map(c => c.res.peak); return p.length ? Math.max(...p) : null; };
 function head(t) {
-  if (t.type === 'max') return ['L', 'R', 'B'].filter(h => pk(t, h) !== null).map(h => ({ L: 'S ', R: 'D ', B: '' })[h] + f1(pk(t, h))).join(' · ') + ' kg';
+  if (t.type === 'max') return ['L', 'R', 'B'].filter(h => pkv(t, h) !== null).map(h => ({ L: 'S ', R: 'D ', B: '' })[h] + f1(pkv(t, h))).join(' · ') + ' kg';
+  if (t.type === 'ses') return `${t.reps.length} su ${Number(t.plan)}`;
   if (t.type === 'live') return f1(t.res?.peak) + ' kg';
   if (t.type === 'cf') return t.res.cf ? f1(t.res.cf) + ' kg' : 'incompleta';
   return f1(t.reps.reduce((a, r) => a + r.mean, 0) / (t.reps.length || 1)) + ' kg';
@@ -462,8 +703,9 @@ function head(t) {
 let cur = null, pick = 0;
 function hist() {
   const l = [...tests].sort((a, b) => b.id - a.id);
-  $('items').innerHTML = l.map(t => `<button class="item" data-id="${Number(t.id)}"><b>${TYPE[t.type]}${t.sim ? ' (simulata)' : ''}</b><strong>${head(t)}</strong><span class="soft">${esc(when(t))}</span><span class="soft">${t.type === 'max' || t.type === 'live' ? '' : HAND[t.hand]}</span></button>`).join('') || '<p>Ancora nessuna prova. Registra una misura in Live o fai un test di forza massima: la troverai qui.</p>';
-  const m = tests.filter(t => t.type === 'max' && !!t.sim === (src.kind === 'sim')).sort((a, b) => a.id - b.id), ser = h => m.map(t => [t.id, pk(t, h)]).filter(p => p[1] !== null), a = ser('R'), b = ser('L'), all = [...a, ...b];
+  $('items').innerHTML = l.map(t => `<button class="item" data-id="${Number(t.id)}"><b>${esc(label(t))}${t.sim ? ' (simulata)' : ''}</b><strong>${head(t)}</strong><span class="soft">${esc(when(t))}</span><span class="soft">${t.type === 'ses' && !t.title ? 'Seduta' : t.type === 'max' && !t.grip ? 'presa non indicata' : t.title && t.title !== info(t) ? esc(info(t)) : t.type === 'rep' || t.type === 'cf' ? HAND[t.hand] : TYPE[t.type]}</span></button>`).join('') || '<p>Ancora nessuna prova. Registra una misura in Live o fai un test di forza massima: la troverai qui.</p>';
+  const g0 = maxes().find(t => !t.hold)?.grip, m = maxes().filter(t => !t.hold && key(t.grip) === key(g0)).reverse(), ser = h => m.map(t => [t.id, pk(t, h)]).filter(p => p[1] !== null), a = ser('R'), b = ser('L'), all = [...a, ...b];
+  $('tleg').textContent = `Picco nel tempo${g0 ? ', ' + g0 : ''}: pieno = destra, vuoto = sinistra.`;
   $('tbox').hidden = Math.max(a.length, b.length) < 2;
   if (!$('tbox').hidden) { const g = v => new Date(v).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: '2-digit' }), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), pad = (x1 - x0) * .03 || 1; chart($('trend'), all, { t0: x0 - pad, t1: x1 + pad, labels: [g(x0), g(x1)], series: [a, b] }); }
   modes(); if (capture || run) buttons();
@@ -471,19 +713,20 @@ function hist() {
 $('items').onclick = e => { const b = e.target.closest('button'); if (b) { cur = tests.find(t => t.id === +b.dataset.id); pick = 0; detail(); } };
 function detail() {
   $('hlist').hidden = !!cur; $('hdet').hidden = !cur; if (!cur) return hist();
-  const t = cur, c = t.curves[pick], s = c.s;
-  $('dt').textContent = `${TYPE[t.type]}${t.sim ? ' (simulata)' : ''}, ${when(t)}`;
+  const t = cur, c = t.curves[pick], s = c.s; $('dgl').hidden = t.type !== 'max'; $('dname').value = label(t); $('dgrip').value = t.grip || '';
+  $('dt').textContent = `${label(t)}${t.sim ? ' (simulata)' : ''}, ${when(t)}`;
   chart($('dchart'), s, { t0: 0, t1: s.length ? s[s.length - 1][0] : 1, labels: ['0 s', f1(s.length ? s[s.length - 1][0] : 0, 0) + ' s'], target: t.cfg?.target, dot: t.type === 'max' || t.type === 'live' });
   $('dpick').innerHTML = t.curves.length > 1 ? t.curves.map((x, i) => `<button data-i="${i}" class="${i === pick ? 'main' : ''}">${HAND[x.hand]} ${f1(x.res.peak)}</button>`).join('') : '';
-  if (t.type === 'max') { const g = h => t.curves.filter(a => a.hand === h).sort((a, b) => b.res.peak - a.res.peak)[0]; $('dsum').innerHTML = sumMax(g('R'), g('L'), g('B'), t.bw) + one(c.res); }
-  else $('dsum').innerHTML = t.type === 'live' ? cell('Picco', f1(t.res.peak) + ' kg') + one(t.res) : runSum(t);
+  if (t.type === 'max') { const g = h => t.curves.filter(a => a.hand === h).sort((a, b) => val(b) - val(a))[0]; $('dsum').innerHTML = `<div class="pair">${sumMax(g('R'), g('L'), g('B'), t.bw) + one(c.res)}</div>`; }
+  else $('dsum').innerHTML = t.type === 'live' ? `<div class="pair">${cell('Picco', f1(t.res.peak) + ' kg') + one(t.res)}</div>` : t.type === 'ses' ? sesSum(t) : runSum(t);
 }
 const one = r => cell('RFD 20–80%', f1(r.rfd, 0) + ' kg/s') + cell('RFD a 200 ms', f1(r.rfd200, 0) + ' kg/s') + cell('Media migliore 7 s', f1(r.mean7) + (r.mean7 ? ' kg' : '')) + cell('Frequenza', f1(r.hz, 0), 'misure al secondo');
 $('dpick').onclick = e => { const b = e.target.closest('button'); if (b) { pick = +b.dataset.i; detail(); } };
 $('back').onclick = () => { cur = null; detail(); };
-$('ddel').onclick = () => { $('dlgt').textContent = 'Eliminare questa prova? Non si può annullare.'; $('dlg').showModal(); };
+$('dname').onchange = async () => { cur.title = $('dname').value.trim(); try { await update([cur]); say('Nome aggiornato.', 2500); } catch { say('Modifica non salvata.'); } detail(); };
+$('dgrip').onchange = async () => { cur.grip = $('dgrip').value.trim(); try { await store('readwrite', s => s.put(cur)); say('Presa aggiornata.'); } catch { say('Modifica non salvata.'); } grips(); };
+$('ddel').onclick = () => ask('Eliminare questa prova? Non si può annullare.', 'Elimina', async () => { const id = cur.id; try { await store('readwrite', s => s.delete(id)); tests = tests.filter(t => t.id !== id); cur = null; detail(); } catch { say('Eliminazione non riuscita.'); } });
 $('dlgn').onclick = () => $('dlg').close();
-$('dlgy').onclick = async () => { $('dlg').close(); const id = cur.id; try { await store('readwrite', s => s.delete(id)); tests = tests.filter(t => t.id !== id); cur = null; detail(); } catch { say('Eliminazione non riuscita.'); } };
 
 /* ---------- esportazione (CSV con ; e virgola, per Excel italiano) ---------- */
 function file(name, text, type) {
@@ -495,10 +738,11 @@ const csv = r => '\ufeff' + r.map(x => x.join(';')).join('\r\n');
 const day = d => { const p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 $('dcsv').onclick = () => file(`tacca-${cur.type}-${day(new Date(cur.date))}-${cur.id}.csv`, csv([['prova', 'mano', 'tempo_s', 'forza_kg'], ...cur.curves.flatMap((c, i) => c.s.map(p => [i + 1, HAND[c.hand] || '', n(p[0], 4), n(p[1], 3)]))]), 'text/csv');
 $('allcsv').onclick = () => {
-  const r = [['data', 'tipo', 'mano', 'simulata', 'peso_corporeo_kg', 'picco_kg', 'media_kg', 'rfd_20_80_kg_s', 'forza_critica_kg', 'w_primo_kg_s']];
+  const r = [['data', 'tipo', 'mano', 'simulata', 'peso_corporeo_kg', 'picco_kg', 'media_kg', 'rfd_20_80_kg_s', 'forza_critica_kg', 'w_primo_kg_s', 'presa', 'nome', 'serie', 'ripetizione', 'obiettivo_kg', 'in_fascia_%']];
   for (const t of [...tests].sort((a, b) => a.id - b.id)) {
-    const row = (h, p, m, f) => r.push([when(t).replace(',', ''), TYPE[t.type], HAND[h], t.sim ? 'sì' : 'no', t.bw ? n(t.bw, 1) : '', n(p), n(m), n(f, 1), n(t.res?.cf), n(t.res?.w, 1)]);
-    if (t.type === 'max') t.curves.forEach(c => row(c.hand, c.res.peak, c.res.mean, c.res.rfd));
+    const q = x => '"' + String(x || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"', row = (h, p, m, f, g, e = []) => r.push([when(t).replace(',', ''), TYPE[t.type], HAND[h], t.sim ? 'sì' : 'no', t.bw ? n(t.bw, 1) : '', n(p), n(m), n(f, 1), n(t.res?.cf), n(t.res?.w, 1), q(g), q(label(t)), ...e]);
+    if (t.type === 'max') t.curves.forEach(c => row(c.hand, c.res.peak, c.res.mean, c.res.rfd, t.grip));
+    else if (t.type === 'ses') t.reps.forEach(x => row(x.hand, x.peak, x.mean, NaN, x.grip, [Number(x.set), Number(x.rep), x.target ? n(x.target) : '', n(x.band ?? NaN, 0)]));
     else if (t.type === 'live') row(t.hand, t.res.peak, t.res.mean, t.res.rfd);
     else row(t.hand, Math.max(...t.reps.map(x => x.peak)), t.reps.reduce((a, x) => a + x.mean, 0) / t.reps.length, NaN);
   }
@@ -508,18 +752,22 @@ $('bak').onclick = () => file(`tacca-backup-${day(new Date())}.json`, JSON.strin
 $('imp').onclick = () => $('file').click();
 const good = t => t && Number.isFinite(t.id) && Object.hasOwn(TYPE, t.type) && !isNaN(new Date(t.date)) && Array.isArray(t.curves) && t.curves.length > 0
   && t.curves.every(c => Array.isArray(c.s) && c.s.every(p => Number.isFinite(p[0]) && Number.isFinite(p[1])) && (t.type !== 'max' || HAND[c.hand] && Number.isFinite(c.res?.peak)))
-  && (t.type === 'max' || HAND[t.hand] && t.res && (t.type === 'live' ? Number.isFinite(t.res.peak) : Array.isArray(t.reps) && t.reps.every(r => Number.isFinite(r.mean) && Number.isFinite(r.peak)) && Number.isFinite(t.cfg?.reps) && Number.isFinite(t.cfg?.sets)));
+  && (t.type === 'max' || t.type === 'ses' && typeof t.name === 'string' && Array.isArray(t.reps) && t.reps.length > 0 && t.reps.every(r => HAND[r.hand] && [r.mean, r.peak, r.imp, r.block, r.set, r.rep].every(Number.isFinite)) || t.type !== 'ses' && HAND[t.hand] && t.res && (t.type === 'live' ? Number.isFinite(t.res.peak) : Array.isArray(t.reps) && t.reps.every(r => Number.isFinite(r.mean) && Number.isFinite(r.peak)) && Number.isFinite(t.cfg?.reps) && Number.isFinite(t.cfg?.sets)));
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const d = JSON.parse(await f.text()); if (d.app !== 'tacca' || !Array.isArray(d.tests)) throw 0;
     const ids = new Set(tests.map(t => t.id)), add = d.tests.filter(t => good(t) && !ids.has(t.id));
-    await store('readwrite', s => add.forEach(t => s.put(t))); tests.push(...add); hist();
-    say(`Importate ${add.length} prove. Quelle già presenti o non valide sono state saltate.`);
+    await store('readwrite', s => add.forEach(t => s.put(t))); tests.push(...add);
+    const have = new Set(S.sessions.map(x => x.id)), ses = (Array.isArray(d.settings?.sessions) ? d.settings.sessions : []).map(C.normSession).filter(x => !have.has(x.id)); S.sessions.push(...ses); keep(); hist();
+    say(`Importate ${add.length} prove e ${ses.length} sedute. Quelle già presenti o non valide sono state saltate.`);
   } catch { say('Questo file non è un backup di Tacca.'); }
 };
 
 /* ---------- impostazioni ---------- */
+$('grip').value = S.grip; $('hold').value = S.hold;
+const sndT = () => $('snd').textContent = 'Suono fuori fascia: ' + (S.band ? 'attivo' : 'spento'); sndT();
+$('snd').onclick = () => { S.band = !S.band; keep(); sndT(); };
 $('bw').value = S.bw || ''; $('known').value = S.known;
 $('bw').onchange = () => { S.bw = lim('bw'); keep(); drawMax(); };
 const calText = () => $('calt').textContent = S.factor === 1 ? 'Nessuna correzione attiva.' : `Correzione attiva: letture moltiplicate per ${f1(S.factor, 4)}.`;
@@ -540,7 +788,6 @@ $('conn').onclick = () => src.kind ? close() : connect();
 function show(v) {
   view = v;
   for (const k of ['live', 'max', 'rep', 'hist', 'set']) $('v-' + k).hidden = k !== v;
-  $('panel').hidden = v === 'hist' || v === 'set';
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (v === 'hist') { cur = null; detail(); } else modes();
   document.querySelector('main').scrollTop = 0;
@@ -548,7 +795,12 @@ function show(v) {
 document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
 addEventListener('resize', () => { if (view === 'hist') detail(); });
 calText(); drawMax(); buttons(); status(); show('live'); frame();
-opened.then(() => { modes(); buttons(); if (view === 'hist') detail(); });
+opened.then(() => {
+  if (framed && !tests.length) { // anteprima: due massimali di esempio, non salvati
+    const c = (hand, m) => { const s = []; for (let t = 0; t < 9.5; t += .0125) s.push([t, t < .5 ? 0 : t < 1 ? (t - .5) * 2 * m : t < 9 ? m - (t - 1) * m / 45 : 0]); return { hand, hold: 7, mean: C.bestMean(s, 7), s, res: C.analyse(s) }; };
+    tests.push({ id: 1, type: 'max', date: new Date().toISOString(), sim: true, bw: 0, grip: 'Tacca 20 mm', hold: 7, curves: [c('L', 44), c('R', 50)] });
+  }
+  modes(); buttons(); if (view === 'hist') detail(); });
 if (framed) simulate();
 else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

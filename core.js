@@ -22,11 +22,11 @@
   // Il contatore di MicroPython si ribalta modulo 2^30 microsecondi: qui diventa un tempo continuo in secondi.
   // Se il salto non e' plausibile (riavvio della misura, dato spurio) si usa l'ora di arrivo.
   class Clock {
-    constructor() { this.last = null; this.t = 0; this.at = 0; }
+    constructor() { this.last = null; this.t = 0; this.at = 0; this.jumps = 0; }
     next(us, nowMs) {
       if (this.last !== null) {
         let d = ((us - this.last) & 0x3fffffff) / 1e6;
-        if (d > 2) d = Math.min(Math.max((nowMs - this.at) / 1000, 0.001), 60);
+        if (d > 2) { this.jumps++; d = Math.min(Math.max((nowMs - this.at) / 1000, 0.001), 60); }
         this.t += d;
       }
       this.last = us; this.at = nowMs;
@@ -129,12 +129,86 @@
     return p;
   }
 
+  // ---------- sedute ----------
+  const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  const pickOf = (v, l) => l.includes(v) ? v : l[0];
+  const txt = (v, d) => (typeof v === 'string' ? v.trim().slice(0, 40) : '') || d;
+
+  // Rende sempre valido un blocco, anche se arriva da un backup modificato
+  function normBlock(b) {
+    b = b && typeof b === 'object' ? b : {};
+    const o = {
+      grip: txt(b.grip, 'Tacca 20 mm'),
+      hands: pickOf(b.hands, ['AR', 'AS', 'L', 'R', 'B']),       // AR = alternate a ogni ripetizione, AS = a ogni serie
+      first: pickOf(b.first, ['L', 'R']),
+      work: num(b.work, 1, 300, 7), rec: num(b.rec, 0, 1200, 60),
+      delay: b.delay === null || b.delay === undefined || b.delay === '' ? null : num(b.delay, 0, 1200, null),
+      reps: Math.round(num(b.reps, 1, 30, 4)), sets: Math.round(num(b.sets, 1, 20, 3)),
+      setRest: num(b.setRest, 0, 1800, 180), after: num(b.after, 0, 1800, 180),
+      base: pickOf(b.base, ['mean', 'peak', 'man', 'bw', 'kg', 'max']), n: num(b.n, 1, 60, 7),
+      man: { L: num(b.man?.L, 0, 300, 0), R: num(b.man?.R, 0, 300, 0), B: num(b.man?.B, 0, 300, 0) },
+      mode: pickOf(b.mode, ['same', 'step', 'each']), load: num(b.load, 0, 300, 80), step: num(b.step, -50, 50, 5),
+      tol: num(b.tol, 1, 50, 5)
+    };
+    const l = Array.isArray(b.loads) ? b.loads : [];
+    o.loads = Array.from({ length: o.reps }, (_, i) => num(l[i], 0, 300, i ? num(l[l.length - 1], 0, 300, o.load) : o.load));
+    return o;
+  }
+  function normSession(x) {
+    x = x && typeof x === 'object' ? x : {};
+    const b = (Array.isArray(x.blocks) ? x.blocks : []).slice(0, 30).map(normBlock);
+    return { id: num(x.id, 0, 1e15, 0), name: txt(x.name, 'Seduta'), notice: num(x.notice, 0, 120, 10), count: Math.round(num(x.count, 0, 10, 5)), blocks: b.length ? b : [normBlock({})] };
+  }
+  const handsOf = b => b.hands === 'AR' || b.hands === 'AS' ? [b.first, b.first === 'L' ? 'R' : 'L'] : [b.hands];
+  const loadAt = (b, i) => Math.max(0, b.mode === 'each' ? b.loads[i] : b.mode === 'step' ? b.load + b.step * i : b.load);
+
+  // Pause fra le tirate. Con mani alternate: prima mano, ritardo, altra mano, attesa.
+  // Il ciclo dura sempre lavoro + recupero, quindi entrambe le mani recuperano "rec" secondi.
+  function pauses(b) {
+    if (b.hands !== 'AR') return { a: b.rec, z: b.rec, rec: b.rec, ok: true };
+    const free = b.rec - b.work;
+    if (free < 0) return { a: 0, z: 0, rec: b.work, ok: false, why: 'rec' };
+    if (b.delay === null) return { a: free / 2, z: free / 2, rec: b.rec, ok: true };
+    if (b.delay > free) return { a: free, z: 0, rec: b.rec, ok: false, why: 'delay', max: free };
+    return { a: b.delay, z: free - b.delay, rec: b.rec, ok: true };
+  }
+
+  // target(blocco, mano, indice ripetizione) -> kg, 0 = al massimo. Ripetizioni e serie sono per mano.
+  function buildSession(x, target, prep) {
+    const items = [{ k: 'prep', dur: prep }];
+    x.blocks.forEach((b, bi) => {
+      const H = handsOf(b), P = pauses(b);
+      const pull = (set, r, h) => items.push({ k: 'work', dur: b.work, block: bi, set, rep: r + 1, hand: h, grip: b.grip, target: target(b, h, r), tol: b.tol, reps: b.reps, sets: b.sets });
+      const wait = (k, d) => { if (d > 0) items.push({ k, dur: d, block: bi }); };
+      for (let set = 1; set <= b.sets; set++) {
+        if (b.hands === 'AR') for (let r = 0; r < b.reps; r++) {
+          pull(set, r, H[0]); wait('rest', P.a); pull(set, r, H[1]);
+          if (r < b.reps - 1) wait('rest', P.z);
+        } else H.forEach((h, hi) => {
+          for (let r = 0; r < b.reps; r++) { pull(set, r, h); if (r < b.reps - 1) wait('rest', P.a); }
+          if (hi < H.length - 1) wait('setrest', b.setRest);
+        });
+        if (set < b.sets) wait('setrest', b.setRest);
+      }
+      if (bi < x.blocks.length - 1) wait('blockrest', b.after);
+    });
+    return items;
+  }
+  const total = items => items.reduce((a, x) => a + x.dur, 0);
+
+  // Percentuale di tempo dentro la fascia, dopo il primo secondo di salita
+  function inBand(s, target, tol) {
+    if (!target || s.length < 3) return null;
+    const w = s.filter(p => p[0] >= s[0][0] + 1);
+    return w.length ? 100 * w.filter(p => Math.abs(p[1] - target) <= target * tol / 100).length / w.length : null;
+  }
+
   function thin(s, hz) { // riduce i campioni per l'archivio
     const o = []; let n = -Infinity;
     for (const p of s) if (p[0] >= n) { o.push(p); n = p[0] + 1 / hz - 1e-6; }
     return o;
   }
 
-  const api = { BLE, parsePacket, Clock, at, integral, bestMean, analyse, lsi, rep, critical, phases, thin };
+  const api = { BLE, parsePacket, Clock, at, integral, bestMean, analyse, lsi, rep, critical, phases, thin, normBlock, normSession, handsOf, loadAt, pauses, buildSession, total, inBand };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
