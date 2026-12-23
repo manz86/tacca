@@ -131,7 +131,7 @@ label{font-size:14px;color:var(--soft)}label input{display:block;width:100%;min-
   <h3>Simulazione</h3>
   <p>Prova l'app senza dispositivo. Le prove simulate sono contrassegnate e non entrano nelle statistiche reali.</p>
   <div class="row"><button id="sim">Avvia simulazione</button></div>
-  <p class="soft" style="margin-top:24px">Versione 1. Protocollo compatibile con il firmware BigBanger.</p>
+  <p class="soft" style="margin-top:24px">Versione 1.1. Protocollo compatibile con il firmware BigBanger.</p>
 </section>
 </main>
 
@@ -342,7 +342,7 @@ function buttons() {
   document.querySelectorAll('.hand button').forEach(x => x.disabled = b);
 }
 $('rec').onclick = () => {
-  if (capture) { const s = rel(capture.s); capture = null; buttons(); if (s.length > 5) save({ type: 'live', hand: 'B', curves: [{ s: C.thin(s, 90) }], res: C.analyse(s) }); return; }
+  if (capture) { const s = rel(capture.s); capture = null; buttons(); if (s.length > 5) save({ type: 'live', hand: 'B', curves: [{ s }], res: C.analyse(s) }); return; }
   if (!ready()) return; peak = 0; capture = { s: [] }; buttons();
 };
 $('zero').onclick = () => peak = 0;
@@ -366,7 +366,7 @@ $('mgo').onclick = () => {
 };
 function finish() {
   const s = rel(capture.s), r = C.analyse(s); capture = null; beep(520, .2); buttons();
-  atts.push({ hand: S.hand, s: C.thin(s, 90), res: r }); drawMax();
+  atts.push({ hand: S.hand, s, res: r }); drawMax();
   if (r.hz < 40) say(`Il dispositivo manda circa ${Math.round(r.hz)} misure al secondo: il picco breve e la RFD risultano sottostimati.`, 8000);
 }
 const best = h => atts.filter(a => a.hand === h).reduce((b, a) => !b || a.res.peak > b.res.peak ? a : b, null);
