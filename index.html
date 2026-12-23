@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Tacca</title>
+<meta name="claude:search" content="App in italiano per misurare la forza delle dita con un dinamometro Bluetooth: grafico dal vivo, forza massima destra e sinistra, ripetute a tempo, forza critica e storico con esportazione. Ha una modalità simulata. Pannello verde acqua con numero gigante e curva della forza.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2fb8a6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101716);--ink:light-dark(#10211f,#eaf5f3);--soft:light-dark(#53645f,#a3b8b3);--line:light-dark(#d3dcda,#2c3a38);--field:light-dark(#2fb8a6,#0d544c);--on:light-dark(#0b1a18,#effffc);--hot:light-dark(#c30f55,#ff6b9f);--panelhot:light-dark(#a3003f,#ff9dbf);--btn:light-dark(#10211f,#eaf5f3);--btnink:light-dark(#fff,#10211f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Roboto,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h2{font-size:21px;line-height:1.15;margin:0 0 12px}h3{font-size:17px;margin:24px 0 8px}p{margin:0 0 12px;max-width:65ch}
+button,input,select{font:inherit;color:inherit}[hidden]{display:none!important}
+button{min-height:46px;border:1.5px solid var(--btn);background:none;border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer}
+button.main{background:var(--btn);color:var(--btnink)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.soft{color:var(--soft);font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>button{flex:1 1 130px}
+.wrap{width:100%;max-width:760px;margin:0 auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--field);color:var(--on)}
+header .wrap{display:flex;align-items:center;gap:10px;padding-block:8px}
+header b{font-size:20px;flex:1}header button{border-color:var(--on);min-height:44px;padding-inline:14px}
+#msg{background:var(--ink);color:var(--bg);font-size:15px}#msg .wrap{padding-block:9px}
+</style>
+<header><div class="wrap"><b>Tacca</b><span id="state" style="font-size:14px">Non connesso</span><button id="conn">Connetti</button></div></header>
+<div id="msg" role="status" hidden><div class="wrap"></div></div>
+
+<style>
+main{flex:1;overflow-y:auto;overflow-x:hidden}
+#panel{background:var(--field);color:var(--on)}
+#panel .wrap{padding-bottom:12px}
+#read{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+#kg{font-size:clamp(76px,25vw,132px);line-height:.95;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#kg small{font-size:.24em;letter-spacing:0;margin-left:.2em}
+#side{text-align:right;font-size:14px;padding-bottom:8px}#side strong{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+#phase{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700;font-size:22px;padding-top:4px}
+#phase span:last-child{font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+#phase.work{color:var(--panelhot)}
+#live{display:block;width:100%;height:clamp(150px,27vh,260px);margin-top:4px}
+section.wrap{padding-block:18px 28px}
+</style>
+<main>
+<div id="panel"><div class="wrap">
+  <div id="phase" hidden><span id="phn"></span><span id="pht"></span></div>
+  <div id="read"><div id="kg">0,0<small>kg</small></div><div id="side">Picco<strong id="peak">0,0</strong><span id="hz">senza dati</span></div></div>
+  <canvas id="live" role="img" aria-label="Forza negli ultimi secondi"></canvas>
+</div></div>
+
+<section id="v-live" class="wrap">
+  <div class="row"><button id="rec" class="main">Registra</button><button id="tare">Tara</button><button id="zero">Azzera picco</button></div>
+  <p class="soft" style="margin-top:14px">Fai la tara con la presa montata e senza carico. Le registrazioni finiscono nello storico.</p>
+</section>
+
+<style>
+.seg{display:flex;border:1.5px solid var(--btn);border-radius:8px;overflow:hidden;margin-bottom:14px}
+.seg button{flex:1;border:0;border-radius:0;padding-inline:6px}.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 20px;margin:16px 0}
+.pair div{border-top:3px solid var(--ink);padding-top:6px;font-size:14px;color:var(--soft)}
+.pair strong{display:block;color:var(--ink);font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}
+.att{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
+.att strong{font-size:20px;font-variant-numeric:tabular-nums}.att button{min-height:44px;border:0;color:var(--hot);padding-inline:8px}
+</style>
+<section id="v-max" class="wrap" hidden>
+  <div class="seg hand" role="group" aria-label="Mano"></div>
+  <div class="row"><button id="mgo" class="main">Inizia tentativo</button></div>
+  <p class="soft" style="margin-top:10px">Tira al massimo: il tentativo si chiude da solo quando rilasci.</p>
+  <div id="msum" class="pair"></div>
+  <div id="matt"></div>
+  <div class="row" style="margin-top:14px"><button id="msave" class="main" hidden>Salva test</button></div>
+</section>
+
+<style>
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin-bottom:14px}
+label{font-size:14px;color:var(--soft)}label input{display:block;width:100%;min-height:46px;margin-top:3px;border:1.5px solid var(--line);border-radius:8px;background:none;color:var(--ink);font-size:18px;padding:6px 12px}
+#reps{display:flex;align-items:flex-end;gap:3px;height:120px;margin:14px 0 4px;border-bottom:2px solid var(--ink)}
+#reps i{flex:1;max-width:44px;background:var(--field);display:block}#reps i.low{background:var(--hot)}
+</style>
+<section id="v-rep" class="wrap" hidden>
+  <div id="rset">
+    <div class="seg" id="mode" role="group" aria-label="Tipo di prova"><button data-m="rep">Ripetute</button><button data-m="cf">Forza critica</button></div>
+    <div class="seg hand" role="group" aria-label="Mano"></div>
+    <div id="rform">
+      <div class="form">
+        <label>Lavoro (s)<input id="work" type="number" inputmode="numeric" min="1" max="300"></label>
+        <label>Pausa (s)<input id="rest" type="number" inputmode="numeric" min="0" max="600"></label>
+        <label>Ripetizioni<input id="nreps" type="number" inputmode="numeric" min="1" max="60"></label>
+        <label>Serie<input id="sets" type="number" inputmode="numeric" min="1" max="20"></label>
+        <label>Pausa tra serie (s)<input id="setrest" type="number" inputmode="numeric" min="0" max="1200"></label>
+        <label>Obiettivo (kg, 0 = nessuno)<input id="target" type="number" inputmode="decimal" min="0" max="300" step="0.5"></label>
+      </div>
+      <div class="row" id="pct" style="margin-bottom:14px"></div>
+    </div>
+    <p id="cfinfo" hidden>24 ripetizioni da 7 s con 3 s di pausa, sempre al massimo, senza risparmiarti: dura circa 4 minuti. La forza critica è la media delle ultime 3 ripetizioni. Fallo da riposato e ben riscaldato.</p>
+  </div>
+  <div class="row"><button id="rgo" class="main">Inizia</button></div>
+  <div id="rres" hidden><div id="reps"></div><p class="soft" id="rleg"></p><div id="rsum" class="pair"></div></div>
+</section>
+
+<style>
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0;font-weight:400}
+.item b{font-size:17px}.item strong{font-size:20px;text-align:right;font-variant-numeric:tabular-nums}
+#trend,#dchart{display:block;width:100%;height:190px}
+</style>
+<section id="v-hist" class="wrap" hidden>
+  <div id="hlist"><h2>Storico</h2><div id="tbox"><canvas id="trend" role="img" aria-label="Andamento della forza massima"></canvas><p class="soft">Forza massima nel tempo: pieno = destra, vuoto = sinistra.</p></div><div id="items"></div></div>
+  <div id="hdet" hidden><button id="back">Torna allo storico</button><h2 id="dt" style="margin-top:18px"></h2><canvas id="dchart" role="img" aria-label="Curva della prova"></canvas><div class="row" id="dpick"></div><div id="dsum" class="pair"></div><div class="row"><button id="dcsv">Esporta CSV</button><button id="ddel">Elimina</button></div></div>
+</section>
+
+<section id="v-set" class="wrap" hidden>
+  <h2>Impostazioni</h2>
+  <div class="form"><label>Peso corporeo (kg)<input id="bw" type="number" inputmode="decimal" min="0" max="250" step="0.1"></label></div>
+  <h3>Correzione della misura</h3>
+  <p>Fai la tara, appendi un peso noto, scrivi quanto pesa e premi Correggi. Vale solo in questa app.</p>
+  <div class="form"><label>Peso appeso (kg)<input id="known" type="number" inputmode="decimal" min="1" max="200" step="0.01"></label></div>
+  <div class="row"><button id="cal">Correggi</button><button id="calx">Togli correzione</button></div>
+  <p class="soft" id="calt" style="margin-top:8px"></p>
+  <h3>Calibrazione del dispositivo</h3>
+  <p>Senza carico, tieni premuto il pulsante BOOT dell'ESP32 per più di un secondo: si accende il LED. Rilascialo, appendi 10 kg, aspetta che siano fermi e premi di nuovo. Quando il LED si spegne, la calibrazione è salvata nel dispositivo. Poi fai la tara a vuoto.</p>
+  <h3>Dati</h3>
+  <p>I dati stanno solo su questo telefono: esporta un backup ogni tanto.</p>
+  <div class="row"><button id="bak">Esporta backup</button><button id="imp">Importa backup</button><button id="allcsv">Riepilogo CSV</button></div><input id="file" type="file" accept=".json,application/json" hidden aria-label="File di backup">
+  <h3>Simulazione</h3>
+  <p>Prova l'app senza dispositivo. Le prove simulate sono contrassegnate e non entrano nelle statistiche reali.</p>
+  <div class="row"><button id="sim">Avvia simulazione</button></div>
+  <p class="soft" style="margin-top:24px">Versione 1. Protocollo compatibile con il firmware BigBanger.</p>
+</section>
+</main>
+
+<style>
+nav{border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
+nav div{display:flex;max-width:760px;margin:auto}
+nav button{flex:1;border:0;border-radius:0;min-height:56px;padding:6px 2px;font-size:14px;color:var(--soft);border-top:4px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-top-color:var(--hot)}
+dialog{border:0;border-radius:10px;padding:20px;max-width:340px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}
+</style>
+<nav aria-label="Sezioni"><div><button data-v="live">Live</button><button data-v="max">Massima</button><button data-v="rep">Ripetute</button><button data-v="hist">Storico</button><button data-v="set">Altro</button></div></nav>
+<dialog id="dlg"><p id="dlgt"></p><div class="row"><button id="dlgn">Annulla</button><button id="dlgy" class="main">Elimina</button></div></dialog>
+
+<script src="core.js"></script>
+<script>
+{
+'use strict';
+const C = Core, $ = i => document.getElementById(i), framed = self !== top;
+const f1 = (x, d = 1) => x === null || x === undefined || !Number.isFinite(x) ? '–' : x.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const HAND = { R: 'Destra', L: 'Sinistra', B: 'Due mani' };
+const TYPE = { live: 'Registrazione', max: 'Forza massima', rep: 'Ripetute', cf: 'Forza critica' };
+
+/* ---------- impostazioni e archivio ---------- */
+const S = { bw: 0, factor: 1, hand: 'R', mode: 'rep', work: 7, rest: 3, nreps: 6, sets: 3, setrest: 180, target: 0, known: 10 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('tacca') || '{}')); } catch {}
+const keep = () => { try { localStorage.setItem('tacca', JSON.stringify(S)); } catch {} };
+
+let tests = [], db = null;
+const store = (mode, fn) => new Promise((ok, no) => {
+  if (!db) return ok();
+  const tx = db.transaction('tests', mode); fn(tx.objectStore('tests'));
+  tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error);
+});
+const opened = new Promise(ok => {
+  try {
+    const r = indexedDB.open('tacca', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('tests', { keyPath: 'id' });
+    r.onerror = () => ok();
+    r.onsuccess = () => { db = r.result; const g = db.transaction('tests').objectStore('tests').getAll(); g.onsuccess = () => { tests = g.result; ok(); }; g.onerror = () => ok(); };
+  } catch { ok(); }
+});
+async function save(t) {
+  t.id = Math.max(Date.now(), ...tests.map(x => x.id + 1)); t.date = new Date().toISOString(); t.bw = S.bw; t.factor = S.factor; t.sim = src.kind === 'sim';
+  tests.push(t);
+  try { await store('readwrite', s => s.put(t)); say(db ? 'Salvato nello storico.' : 'Archivio non disponibile: la prova resta solo finché l\'app è aperta.'); }
+  catch { say('Salvataggio non riuscito: esporta subito la prova dallo storico.'); }
+  try { navigator.storage?.persist?.(); } catch {}
+  hist();
+}
+
+/* ---------- messaggi, suoni, schermo acceso ---------- */
+let sayT;
+function say(t, ms = 4500) { $('msg').firstElementChild.textContent = t; $('msg').hidden = false; clearTimeout(sayT); if (ms) sayT = setTimeout(() => $('msg').hidden = true, ms); }
+let ac;
+const sound = () => { try { ac ||= new AudioContext(); ac.resume(); } catch {} };
+function beep(f, d = .12) {
+  if (!ac) return;
+  try { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch {}
+}
+const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+let lock;
+async function awake() { try { if (src.kind && (!lock || lock.released) && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', awake);
+
+/* ---------- sorgente dati: Bluetooth o simulatore ---------- */
+const src = { kind: null, dev: null, ctl: null, clock: new C.Clock(), startT: 0, arr: 0, tries: 0 };
+let buf = [], kg = 0, peak = 0, now = 0, capture = null, run = null, view = 'live';
+
+function onPacket(dv) {
+  const ms = performance.now();
+  for (const p of C.parsePacket(dv)) {
+    now = src.clock.next(p.us, ms); kg = p.kg * S.factor; src.raw = p.kg;
+    if (kg > peak) peak = kg;
+    buf.push([now, kg]);
+    if (src.cal) src.cal.push(p.kg);
+    if (capture) { capture.s.push([now, kg]); capture.on?.(); }
+    if (run) runSample();
+  }
+  if (buf.length > 4000) buf = buf.slice(-2500);
+  src.arr = ms; src.tries = 0;
+}
+let chain = Promise.resolve();
+const send = c => chain = chain.catch(() => {}).then(() => src.ctl?.writeValueWithResponse(Uint8Array.of(c)));
+function start() { src.startT = performance.now(); return src.kind === 'ble' ? send(C.BLE.START) : Promise.resolve(); }
+function reset() { buf = []; kg = peak = now = 0; src.clock = new C.Clock(); src.arr = performance.now(); src.tries = 0; }
+function status() {
+  $('state').textContent = src.kind === 'ble' ? 'Connesso' : src.kind === 'sim' ? 'Simulazione' : src.busy ? 'Connessione…' : 'Non connesso';
+  $('conn').textContent = src.kind ? 'Chiudi' : 'Connetti'; $('conn').disabled = !!src.busy;
+  $('sim').textContent = src.kind === 'sim' ? 'Ferma simulazione' : 'Avvia simulazione';
+}
+async function link(dev) {
+  const srv = await dev.gatt.connect(), s = await srv.getPrimaryService(C.BLE.service);
+  const data = await s.getCharacteristic(C.BLE.data);
+  src.ctl = await s.getCharacteristic(C.BLE.control);
+  reset(); chain = Promise.resolve();
+  data.oncharacteristicvaluechanged = e => onPacket(e.target.value);
+  await data.startNotifications();
+  src.dev = dev; src.kind = 'ble';
+  await start(); awake();
+}
+async function connect() {
+  if (framed) return say('In questa anteprima il Bluetooth è bloccato: funzionerà nell\'app installata. Intanto usa la simulazione, in Altro.', 7000);
+  if (!navigator.bluetooth) return say('Questo browser non supporta il Bluetooth. Apri l\'app con Chrome su Android.', 7000);
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [C.BLE.service] }, { namePrefix: 'Progressor' }], optionalServices: [C.BLE.service] });
+    src.busy = true; status();
+    dev.ongattserverdisconnected = () => lost(dev);
+    await link(dev); say('Connesso. Fai la tara a vuoto prima di iniziare.');
+  } catch (e) {
+    src.kind = null;
+    if (e.name !== 'NotFoundError') say('Connessione non riuscita. Controlla che il dispositivo sia acceso e che l\'app originale sia chiusa.', 8000);
+  }
+  src.busy = false; status();
+}
+async function lost(dev) {
+  if (src.closing || src.kind !== 'ble') return;
+  src.kind = null; src.ctl = null; src.busy = true; abort('Connessione persa: prova interrotta.'); status();
+  for (let i = 0; i < 4 && !src.closing; i++) {
+    try { await new Promise(r => setTimeout(r, 600 * (i + 1))); await link(dev); say('Riconnesso.'); break; } catch { src.kind = null; }
+  }
+  src.busy = false; if (!src.kind) say('Connessione persa. Riaccendi il dispositivo e premi Connetti.', 0); status();
+}
+function close() {
+  abort(); src.closing = true;
+  if (src.kind === 'sim') clearInterval(sim.i); else try { src.dev?.gatt.disconnect(); } catch {}
+  src.kind = null; src.ctl = null; try { lock?.release(); } catch {}
+  setTimeout(() => src.closing = false, 100); status();
+}
+// Simulatore: produce gli stessi pacchetti del firmware
+const sim = { k: 0, goal: 0 };
+function simulate() {
+  if (src.kind) close();
+  src.kind = 'sim'; reset(); sim.t0 = performance.now(); sim.last = 0; sim.k = 0;
+  sim.i = setInterval(() => {
+    const T = (performance.now() - sim.t0) / 1000;
+    if (T - sim.last > 1) sim.last = T - 1;
+    while (sim.last + .0125 <= T) {
+      sim.last += .0125;
+      let g = 0;
+      if (run) { const p = run.p[run.i]; if (p?.k === 'work') g = run.cfg.target ? run.cfg.target * 1.01 : run.cf ? 27 + 24 * Math.exp(-run.done.length / 6) : 34; }
+      else if (capture?.max) { const d = performance.now() - capture.at; g = d > 700 && d < 8600 ? capture.goal - d / 2500 : 0; }
+      else g = sim.last % 13 > 2.5 && sim.last % 13 < 9.5 ? 31 + 3 * Math.sin(sim.last / 9) : 0;
+      sim.k += (g - sim.k) * (g > sim.k ? .11 : .2);
+      const d = new DataView(new ArrayBuffer(10)); d.setUint8(0, 1); d.setUint8(1, 8);
+      d.setFloat32(2, sim.k + (Math.random() - .5) * (.08 + sim.k * .012), true); d.setUint32(6, Math.round(sim.last * 1e6), true); onPacket(d);
+    }
+  }, 25);
+  status(); awake();
+}
+// Controlli periodici: il contatore del firmware va oltre il limite dopo circa 9 minuti, quindi la misura viene riavviata prima, di preferenza nelle pause.
+setInterval(() => {
+  if (src.kind !== 'ble') return;
+  const ms = performance.now(), age = ms - src.startT, busy = capture || run?.p[run.i]?.k === 'work';
+  if (age > 420000 && !busy || age > 510000) start();
+  if (ms - src.arr > 3000) {
+    src.arr = ms; src.tries++;
+    if (src.tries < 3) start().catch(() => {}); else say('Il dispositivo è connesso ma non manda dati. Spegnilo, riaccendilo e controlla i fili della cella.', 0);
+  }
+}, 500);
+const ready = () => src.kind ? true : (say('Prima connetti il dispositivo, oppure avvia la simulazione in Altro.'), false);
+
+/* ---------- grafici ---------- */
+const css = (el, v) => { el.style.color = `var(${v})`; const c = getComputedStyle(el).color; el.style.color = ''; return c; };
+function chart(cv, s, o = {}) {
+  const w = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1;
+  if (!w) return;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const x = cv.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
+  const ink = css(cv, o.ink || '--ink'), hot = css(cv, o.hot || '--hot');
+  let mx = Math.max(o.min || 10, (o.target || 0) * 1.15); for (const p of s) if (p[1] > mx) mx = p[1];
+  const step = [2, 5, 10, 20, 50, 100].find(q => mx / q <= 4.5) || 200; mx = Math.max(mx * 1.06, step * 2);
+  const L = 30, B = o.labels ? 20 : 4, X = t => L + (t - o.t0) / (o.t1 - o.t0 || 1) * (w - L - 6), Y = k => h - B - Math.max(k, 0) / mx * (h - B - 8);
+  x.font = '13px Roboto,system-ui,sans-serif'; x.fillStyle = x.strokeStyle = ink; x.lineWidth = 1;
+  for (let k = 0; k <= mx; k += step) { x.globalAlpha = k ? .22 : .8; x.beginPath(); x.moveTo(L, Y(k)); x.lineTo(w, Y(k)); x.stroke(); x.globalAlpha = .85; x.textAlign = 'right'; x.textBaseline = k ? 'middle' : 'bottom'; x.fillText(k, L - 6, Y(k)); }
+  x.globalAlpha = 1; x.textBaseline = 'bottom';
+  if (o.labels) { x.textAlign = 'left'; x.fillText(o.labels[0], L, h); x.textAlign = 'right'; x.fillText(o.labels[1], w, h); }
+  if (o.target) { x.strokeStyle = hot; x.lineWidth = 2; x.setLineDash([7, 5]); x.beginPath(); x.moveTo(L, Y(o.target)); x.lineTo(w, Y(o.target)); x.stroke(); x.setLineDash([]); }
+  const line = (q, dots, fill) => {
+    x.strokeStyle = ink; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); q.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke();
+    if (dots) for (const p of q) { x.beginPath(); x.arc(X(p[0]), Y(p[1]), 5, 0, 7); x.fillStyle = fill; x.fill(); x.stroke(); }
+  };
+  if (o.series) { line(o.series[0], 1, ink); line(o.series[1], 1, css(cv, '--bg')); } else line(s);
+  if (o.dot && s.length) { let p = s[0]; for (const q of s) if (q[1] > p[1]) p = q; if (p[1] > 1) { x.fillStyle = hot; x.beginPath(); x.arc(X(p[0]), Y(p[1]), 6, 0, 7); x.fill(); } }
+}
+let nTick = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  if ($('panel').hidden) return;
+  if (nTick++ % 4 === 0) {
+    $('kg').firstChild.data = f1(Math.abs(kg) < .05 ? 0 : kg); $('peak').textContent = f1(peak);
+    const q = buf.slice(-120), d = q.length > 20 ? q[q.length - 1][0] - q[0][0] : 0;
+    $('hz').textContent = src.kind && d ? Math.round((q.length - 1) / d) + ' misure/s' : 'senza dati';
+  }
+  const win = 12, a = now - win; let i = buf.length; while (i > 0 && buf[i - 1][0] >= a) i--;
+  chart($('live'), buf.slice(Math.max(0, i - 1)), { t0: a, t1: now, ink: '--on', hot: '--panelhot', target: run ? run.cfg.target : 0, dot: !run });
+}
+
+/* ---------- registrazione libera e tara ---------- */
+const rel = s => s.map(p => [+(p[0] - s[0][0]).toFixed(4), +p[1].toFixed(3)]);
+function buttons() {
+  const b = !!(capture || run);
+  $('tare').disabled = $('zero').disabled = $('cal').disabled = b;
+  $('rec').textContent = capture && !capture.max ? 'Ferma e salva' : 'Registra';
+  $('mgo').textContent = capture?.max ? 'Annulla tentativo' : 'Inizia tentativo';
+  $('rgo').textContent = run ? 'Interrompi' : 'Inizia'; $('rset').hidden = !!run;
+  document.querySelectorAll('nav button').forEach(x => x.disabled = b && x.dataset.v !== view);
+  document.querySelectorAll('.hand button').forEach(x => x.disabled = b);
+}
+$('rec').onclick = () => {
+  if (capture) { const s = rel(capture.s); capture = null; buttons(); if (s.length > 5) save({ type: 'live', hand: 'B', curves: [{ s: C.thin(s, 90) }], res: C.analyse(s) }); return; }
+  if (!ready()) return; peak = 0; capture = { s: [] }; buttons();
+};
+$('zero').onclick = () => peak = 0;
+$('tare').onclick = async () => {
+  if (!ready()) return; say('Tara in corso: non toccare la presa…', 2500);
+  try { if (src.kind === 'ble') await send(C.BLE.TARE); setTimeout(() => { peak = 0; buf = []; if (src.kind === 'ble') say('Tara fatta.', 2000); }, 2500); } catch { say('Tara non riuscita: riprova.'); }
+};
+
+/* ---------- forza massima ---------- */
+let atts = [];
+$('mgo').onclick = () => {
+  if (capture) { capture = null; return buttons(); }
+  if (!ready()) return; sound(); beep(880, .25); buzz(80); peak = 0;
+  let up = false, low = 0;
+  capture = { max: true, s: [], at: performance.now(), goal: (S.hand === 'L' ? 44 : 50) + Math.random() * 3, on() {
+    if (kg > 5) up = true;
+    if (up && kg < Math.max(2, peak * .15)) low ||= now; else low = 0;
+    if (up && low && now - low > .8 || now - capture.s[0][0] > 60) finish();
+  } };
+  buttons();
+};
+function finish() {
+  const s = rel(capture.s), r = C.analyse(s); capture = null; beep(520, .2); buttons();
+  atts.push({ hand: S.hand, s: C.thin(s, 90), res: r }); drawMax();
+  if (r.hz < 40) say(`Il dispositivo manda circa ${Math.round(r.hz)} misure al secondo: il picco breve e la RFD risultano sottostimati.`, 8000);
+}
+const best = h => atts.filter(a => a.hand === h).reduce((b, a) => !b || a.res.peak > b.res.peak ? a : b, null);
+const cell = (k, v, u = '') => `<div>${k}<strong>${v}</strong>${u}</div>`;
+function sumMax(R, L, B, bw) {
+  let h = '';
+  for (const [k, a] of [['Destra', R], ['Sinistra', L], ['Due mani', B]]) if (a) h += cell(k, f1(a.res.peak) + ' kg', bw ? f1(100 * a.res.peak / bw, 0) + '% del peso corporeo' : 'picco');
+  if (R && L) h += cell('Simmetria (LSI)', f1(C.lsi(R.res.peak, L.res.peak), 0) + '%', R.res.peak === L.res.peak ? 'pari' : 'più debole: ' + (R.res.peak < L.res.peak ? 'destra' : 'sinistra'));
+  return h;
+}
+const attInfo = a => `RFD ${f1(a.res.rfd, 0)} kg/s` + (a.res.mean7 ? ` · media 7 s ${f1(a.res.mean7)} kg` : '');
+function drawMax() {
+  $('msum').innerHTML = sumMax(best('R'), best('L'), best('B'), S.bw);
+  $('matt').innerHTML = atts.map((a, i) => `<div class="att"><span>${HAND[a.hand]}<br><span class="soft">${attInfo(a)}</span></span><strong>${f1(a.res.peak)} kg</strong><button data-i="${i}">Scarta</button></div>`).reverse().join('');
+  $('msave').hidden = !atts.length;
+}
+$('matt').onclick = e => { const b = e.target.closest('button'); if (b) { atts.splice(+b.dataset.i, 1); drawMax(); } };
+$('msave').onclick = () => { save({ type: 'max', curves: atts }); atts = []; drawMax(); };
+function lastMax(h) {
+  const t = tests.filter(t => t.type === 'max' && !!t.sim === (src.kind === 'sim')).sort((a, b) => b.id - a.id);
+  for (const x of t) { const p = x.curves.filter(c => c.hand === h).map(c => c.res.peak); if (p.length) return Math.max(...p); }
+  return null;
+}
+
+/* ---------- ripetute e forza critica ---------- */
+const PH = { prep: 'Preparati', work: 'Tira', rest: 'Pausa', setrest: 'Pausa tra le serie' };
+const lim = (id) => { const e = $(id), v = Number(e.value); return Math.min(+e.max, Math.max(+e.min, Number.isFinite(v) ? v : +e.min)); };
+$('rgo').onclick = () => {
+  if (run) return endRun(false);
+  if (!ready()) return; sound(); readForm();
+  const cf = S.mode === 'cf';
+  const cfg = cf ? { prep: 5, work: 7, rest: 3, reps: 24, sets: 1, setRest: 0, target: 0 } : { prep: 5, work: S.work, rest: S.rest, reps: S.nreps, sets: S.sets, setRest: S.setrest, target: S.target };
+  run = { cf, cfg, p: C.phases(cfg), i: 0, t: performance.now(), cur: [], done: [], all: [], hand: S.hand }; peak = 0;
+  if (src.kind === 'ble' && performance.now() - src.startT > 60000) start().catch(() => {});
+  $('phase').hidden = false; $('rres').hidden = false; $('rsum').innerHTML = ''; drawReps(); buttons(); tick(); run.iv = setInterval(tick, 50);
+};
+function runSample() { run.all.push([now, kg]); if (run.p[run.i]?.k === 'work') run.cur.push([now, kg]); }
+function closeRep() { const p = run.p[run.i]; if (p.k === 'work') { run.done.push({ ...C.rep(run.cur), rep: p.rep, set: p.set }); run.cur = []; drawReps(); } }
+function tick() {
+  const e = (performance.now() - run.t) / 1000;
+  while (run.i < run.p.length && e >= run.p[run.i].t1) {
+    closeRep(); run.i++; run.beep = null; const n = run.p[run.i];
+    if (n?.k === 'work') { beep(1046, .3); buzz(150); } else { beep(440, .3); buzz([60, 60, 60]); }
+  }
+  if (run.i >= run.p.length) return endRun(true);
+  const p = run.p[run.i], left = Math.ceil(p.t1 - e);
+  if (p.k !== 'work' && left <= 3 && run.beep !== left) { run.beep = left; beep(660, .08); }
+  $('phase').className = p.k; $('phn').textContent = PH[p.k] + (p.rep ? ` · ${p.rep}/${run.cfg.reps}` : '') + (run.cfg.sets > 1 && p.set ? ` · serie ${p.set}/${run.cfg.sets}` : '');
+  $('pht').textContent = left >= 60 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : left;
+}
+const barHtml = (d, target) => { const m = Math.max(1, target || 0, ...d.map(r => r.mean)); return d.map(r => `<i class="${target && r.mean < target * .95 ? 'low' : ''}" style="height:${(100 * r.mean / m).toFixed(1)}%" title="${f1(r.mean)} kg"></i>`).join(''); };
+function drawReps() { $('reps').innerHTML = barHtml(run.done, run.cfg.target); $('rleg').textContent = 'Forza media di ogni ripetizione.' + (run.cfg.target ? ` In rosa quelle sotto il 95% di ${f1(run.cfg.target)} kg.` : ''); }
+function runSum(t) {
+  const d = t.reps, n = t.cfg.reps * t.cfg.sets, m = d.length ? d.reduce((a, r) => a + r.mean, 0) / d.length : null;
+  let h = '';
+  if (t.type === 'cf') h += t.res.cf ? cell('Forza critica', f1(t.res.cf) + ' kg', t.bw ? f1(100 * t.res.cf / t.bw, 0) + '% del peso corporeo' : '') + cell('Riserva W′', f1(t.res.w, 0) + ' kg·s', 'lavoro sopra la forza critica') : cell('Forza critica', '–', 'serve la prova completa');
+  h += cell('Forza media', f1(m) + ' kg', d.length + ' ripetizioni su ' + n);
+  if (d.length > 1 && d[0].mean > 0) h += cell('Calo', f1(100 * (1 - d[d.length - 1].mean / d[0].mean), 0) + '%', 'dalla prima all\'ultima');
+  return h;
+}
+function endRun(full) {
+  const r = run; clearInterval(r.iv); run = null; $('phase').hidden = true; buttons();
+  if (full) { beep(784, .5); buzz(400); }
+  if (!r.done.length) { $('rres').hidden = true; return; }
+  const t = { type: r.cf ? 'cf' : 'rep', hand: r.hand, cfg: r.cfg, reps: r.done, res: r.cf ? C.critical(r.done, r.cfg.reps) || {} : {}, curves: [{ hand: r.hand, s: C.thin(rel(r.all), 20) }], full };
+  save(t); $('rsum').innerHTML = runSum(t); $('rres').scrollIntoView({ block: 'end' });
+}
+function abort(why) { if (why && (run || capture)) setTimeout(() => say(why), 0); capture = null; if (run) endRun(false); buttons(); }
+
+const FI = ['work', 'rest', 'nreps', 'sets', 'setrest', 'target'];
+function readForm() { for (const i of FI) { S[i] = lim(i); if (i !== 'target') S[i] = Math.round(S[i]); $(i).value = S[i]; } keep(); }
+for (const i of FI) { $(i).value = S[i]; $(i).onchange = readForm; }
+function modes() {
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
+  document.querySelectorAll('.hand').forEach(g => g.innerHTML = ['L', 'R', 'B'].map(h => `<button data-h="${h}" aria-pressed="${S.hand === h}">${HAND[h]}</button>`).join(''));
+  $('rform').hidden = S.mode === 'cf'; $('cfinfo').hidden = S.mode !== 'cf';
+  const m = lastMax(S.hand);
+  $('pct').innerHTML = m ? `<span class="soft" style="flex-basis:100%">Dal tuo ultimo massimo (${f1(m)} kg):</span>` + [40, 60, 80, 90].map(q => `<button style="flex:1 1 60px" data-k="${(m * q / 100).toFixed(1)}">${q}%</button>`).join('') : '';
+}
+$('mode').onclick = e => { const b = e.target.closest('button'); if (b) { S.mode = b.dataset.m; keep(); modes(); } };
+document.querySelectorAll('.hand').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) { S.hand = b.dataset.h; keep(); modes(); buttons(); } });
+$('pct').onclick = e => { const b = e.target.closest('button'); if (b) { $('target').value = b.dataset.k; readForm(); } };
+
+/* ---------- storico ---------- */
+const when = t => new Date(t.date).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const pk = (t, h) => { const p = t.curves.filter(c => c.hand === h).map(c => c.res.peak); return p.length ? Math.max(...p) : null; };
+function head(t) {
+  if (t.type === 'max') return ['L', 'R', 'B'].filter(h => pk(t, h) !== null).map(h => ({ L: 'S ', R: 'D ', B: '' })[h] + f1(pk(t, h))).join(' · ') + ' kg';
+  if (t.type === 'live') return f1(t.res?.peak) + ' kg';
+  if (t.type === 'cf') return t.res.cf ? f1(t.res.cf) + ' kg' : 'incompleta';
+  return f1(t.reps.reduce((a, r) => a + r.mean, 0) / (t.reps.length || 1)) + ' kg';
+}
+let cur = null, pick = 0;
+function hist() {
+  const l = [...tests].sort((a, b) => b.id - a.id);
+  $('items').innerHTML = l.map(t => `<button class="item" data-id="${Number(t.id)}"><b>${TYPE[t.type]}${t.sim ? ' (simulata)' : ''}</b><strong>${head(t)}</strong><span class="soft">${esc(when(t))}</span><span class="soft">${t.type === 'max' || t.type === 'live' ? '' : HAND[t.hand]}</span></button>`).join('') || '<p>Ancora nessuna prova. Registra una misura in Live o fai un test di forza massima: la troverai qui.</p>';
+  const m = tests.filter(t => t.type === 'max' && !!t.sim === (src.kind === 'sim')).sort((a, b) => a.id - b.id), ser = h => m.map(t => [t.id, pk(t, h)]).filter(p => p[1] !== null), a = ser('R'), b = ser('L'), all = [...a, ...b];
+  $('tbox').hidden = Math.max(a.length, b.length) < 2;
+  if (!$('tbox').hidden) { const g = v => new Date(v).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: '2-digit' }), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), pad = (x1 - x0) * .03 || 1; chart($('trend'), all, { t0: x0 - pad, t1: x1 + pad, labels: [g(x0), g(x1)], series: [a, b] }); }
+  modes(); if (capture || run) buttons();
+}
+$('items').onclick = e => { const b = e.target.closest('button'); if (b) { cur = tests.find(t => t.id === +b.dataset.id); pick = 0; detail(); } };
+function detail() {
+  $('hlist').hidden = !!cur; $('hdet').hidden = !cur; if (!cur) return hist();
+  const t = cur, c = t.curves[pick], s = c.s;
+  $('dt').textContent = `${TYPE[t.type]}${t.sim ? ' (simulata)' : ''}, ${when(t)}`;
+  chart($('dchart'), s, { t0: 0, t1: s.length ? s[s.length - 1][0] : 1, labels: ['0 s', f1(s.length ? s[s.length - 1][0] : 0, 0) + ' s'], target: t.cfg?.target, dot: t.type === 'max' || t.type === 'live' });
+  $('dpick').innerHTML = t.curves.length > 1 ? t.curves.map((x, i) => `<button data-i="${i}" class="${i === pick ? 'main' : ''}">${HAND[x.hand]} ${f1(x.res.peak)}</button>`).join('') : '';
+  if (t.type === 'max') { const g = h => t.curves.filter(a => a.hand === h).sort((a, b) => b.res.peak - a.res.peak)[0]; $('dsum').innerHTML = sumMax(g('R'), g('L'), g('B'), t.bw) + one(c.res); }
+  else $('dsum').innerHTML = t.type === 'live' ? cell('Picco', f1(t.res.peak) + ' kg') + one(t.res) : runSum(t);
+}
+const one = r => cell('RFD 20–80%', f1(r.rfd, 0) + ' kg/s') + cell('RFD a 200 ms', f1(r.rfd200, 0) + ' kg/s') + cell('Media migliore 7 s', f1(r.mean7) + (r.mean7 ? ' kg' : '')) + cell('Frequenza', f1(r.hz, 0), 'misure al secondo');
+$('dpick').onclick = e => { const b = e.target.closest('button'); if (b) { pick = +b.dataset.i; detail(); } };
+$('back').onclick = () => { cur = null; detail(); };
+$('ddel').onclick = () => { $('dlgt').textContent = 'Eliminare questa prova? Non si può annullare.'; $('dlg').showModal(); };
+$('dlgn').onclick = () => $('dlg').close();
+$('dlgy').onclick = async () => { $('dlg').close(); const id = cur.id; try { await store('readwrite', s => s.delete(id)); tests = tests.filter(t => t.id !== id); cur = null; detail(); } catch { say('Eliminazione non riuscita.'); } };
+
+/* ---------- esportazione (CSV con ; e virgola, per Excel italiano) ---------- */
+function file(name, text, type) {
+  if (framed) return say('In questa anteprima non si possono scaricare file: funzionerà nell\'app installata.', 6000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+}
+const n = (x, d = 2) => Number.isFinite(x) ? x.toFixed(d).replace('.', ',') : '';
+const csv = r => '\ufeff' + r.map(x => x.join(';')).join('\r\n');
+const day = d => { const p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+$('dcsv').onclick = () => file(`tacca-${cur.type}-${day(new Date(cur.date))}-${cur.id}.csv`, csv([['prova', 'mano', 'tempo_s', 'forza_kg'], ...cur.curves.flatMap((c, i) => c.s.map(p => [i + 1, HAND[c.hand] || '', n(p[0], 4), n(p[1], 3)]))]), 'text/csv');
+$('allcsv').onclick = () => {
+  const r = [['data', 'tipo', 'mano', 'simulata', 'peso_corporeo_kg', 'picco_kg', 'media_kg', 'rfd_20_80_kg_s', 'forza_critica_kg', 'w_primo_kg_s']];
+  for (const t of [...tests].sort((a, b) => a.id - b.id)) {
+    const row = (h, p, m, f) => r.push([when(t).replace(',', ''), TYPE[t.type], HAND[h], t.sim ? 'sì' : 'no', t.bw ? n(t.bw, 1) : '', n(p), n(m), n(f, 1), n(t.res?.cf), n(t.res?.w, 1)]);
+    if (t.type === 'max') t.curves.forEach(c => row(c.hand, c.res.peak, c.res.mean, c.res.rfd));
+    else if (t.type === 'live') row(t.hand, t.res.peak, t.res.mean, t.res.rfd);
+    else row(t.hand, Math.max(...t.reps.map(x => x.peak)), t.reps.reduce((a, x) => a + x.mean, 0) / t.reps.length, NaN);
+  }
+  file(`tacca-riepilogo-${day(new Date())}.csv`, csv(r), 'text/csv');
+};
+$('bak').onclick = () => file(`tacca-backup-${day(new Date())}.json`, JSON.stringify({ app: 'tacca', v: 1, settings: S, tests }), 'application/json');
+$('imp').onclick = () => $('file').click();
+const good = t => t && Number.isFinite(t.id) && Object.hasOwn(TYPE, t.type) && !isNaN(new Date(t.date)) && Array.isArray(t.curves) && t.curves.length > 0
+  && t.curves.every(c => Array.isArray(c.s) && c.s.every(p => Number.isFinite(p[0]) && Number.isFinite(p[1])) && (t.type !== 'max' || HAND[c.hand] && Number.isFinite(c.res?.peak)))
+  && (t.type === 'max' || HAND[t.hand] && t.res && (t.type === 'live' ? Number.isFinite(t.res.peak) : Array.isArray(t.reps) && t.reps.every(r => Number.isFinite(r.mean) && Number.isFinite(r.peak)) && Number.isFinite(t.cfg?.reps) && Number.isFinite(t.cfg?.sets)));
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'tacca' || !Array.isArray(d.tests)) throw 0;
+    const ids = new Set(tests.map(t => t.id)), add = d.tests.filter(t => good(t) && !ids.has(t.id));
+    await store('readwrite', s => add.forEach(t => s.put(t))); tests.push(...add); hist();
+    say(`Importate ${add.length} prove. Quelle già presenti o non valide sono state saltate.`);
+  } catch { say('Questo file non è un backup di Tacca.'); }
+};
+
+/* ---------- impostazioni ---------- */
+$('bw').value = S.bw || ''; $('known').value = S.known;
+$('bw').onchange = () => { S.bw = lim('bw'); keep(); drawMax(); };
+const calText = () => $('calt').textContent = S.factor === 1 ? 'Nessuna correzione attiva.' : `Correzione attiva: letture moltiplicate per ${f1(S.factor, 4)}.`;
+$('cal').onclick = () => {
+  if (!ready()) return; const w = lim('known'); say('Misuro per 3 secondi: tieni fermo il peso…', 3000); src.cal = [];
+  setTimeout(() => {
+    const a = src.cal; src.cal = null; const m = a.reduce((x, y) => x + y, 0) / a.length, sd = Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length), k = w / m;
+    if (a.length < 10 || !(k > .5 && k < 2)) return say(`Lettura troppo lontana dal peso indicato (${f1(m)} kg). Rifai la tara o calibra il dispositivo.`, 8000);
+    if (sd > Math.max(.15, m * .02)) return say('Il peso oscillava: aspetta che sia fermo e riprova.');
+    S.factor = k; S.known = w; keep(); calText(); say('Correzione salvata.');
+  }, 3000);
+};
+$('calx').onclick = () => { S.factor = 1; keep(); calText(); };
+$('sim').onclick = () => src.kind === 'sim' ? close() : simulate();
+$('conn').onclick = () => src.kind ? close() : connect();
+
+/* ---------- navigazione e avvio ---------- */
+function show(v) {
+  view = v;
+  for (const k of ['live', 'max', 'rep', 'hist', 'set']) $('v-' + k).hidden = k !== v;
+  $('panel').hidden = v === 'hist' || v === 'set';
+  document.querySelectorAll('nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (v === 'hist') { cur = null; detail(); } else modes();
+  document.querySelector('main').scrollTop = 0;
+}
+document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
+addEventListener('resize', () => { if (view === 'hist') detail(); });
+calText(); drawMax(); buttons(); status(); show('live'); frame();
+opened.then(() => { modes(); buttons(); if (view === 'hist') detail(); });
+if (framed) simulate();
+else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
