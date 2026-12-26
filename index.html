@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#101716);--ink:light-dark(#10211f,#eaf5f3);--soft:light-dark(#53645f,#a3b8b3);--line:light-dark(#d3dcda,#2c3a38);--field:light-dark(#2fb8a6,#0d544c);--on:light-dark(#0b1a18,#effffc);--hot:light-dark(#c30f55,#ff6b9f);--panelhot:light-dark(#a3003f,#ff9dbf);--btn:light-dark(#10211f,#eaf5f3);--btnink:light-dark(#fff,#10211f)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101716);--ink:light-dark(#10211f,#eaf5f3);--soft:light-dark(#53645f,#a3b8b3);--line:light-dark(#d3dcda,#2c3a38);--field:light-dark(#2fb8a6,#0d544c);--work:light-dark(#ff8f3f,#a04000);--on:light-dark(#0b1a18,#effffc);--hot:light-dark(#c30f55,#ff6b9f);--panelhot:light-dark(#a3003f,#ff9dbf);--btn:light-dark(#10211f,#eaf5f3);--btnink:light-dark(#fff,#10211f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -44,8 +44,10 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 #side{white-space:pre-line;text-align:right;font-size:14px;padding-bottom:8px}#side strong{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
 #phase{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700;font-size:22px;padding-top:4px}
 #phase span:last-child{font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
-#phase.work{color:var(--panelhot)}
+#panel.work{background:var(--work);--panelhot:light-dark(#7a0030,#ffd3e2)}
+#phase.work{font-size:28px}#phase.work span:last-child{font-size:56px}
 #kg.out{color:var(--panelhot)}
+.scroll{overflow-x:auto}
 #live{display:block;width:100%;height:clamp(150px,27vh,260px);margin-top:4px}
 section.wrap{padding-block:18px 28px}
 </style>
@@ -89,6 +91,7 @@ label{font-size:14px;color:var(--soft)}label input,label select{display:block;wi
 .ses{border-top:1px solid var(--line);padding:14px 0}.ses b{font-size:19px}.ses p{margin:2px 0 10px}
 .blk{border:0;border-top:3px solid var(--ink);margin:0 0 22px;padding:10px 0 0}.blk h3{margin:0 0 10px}.calc{font-size:15px}.calc strong{font-variant-numeric:tabular-nums}.bad{color:var(--hot);font-weight:600}
 .blk .row>button{min-height:44px;flex:1 1 90px;padding-inline:8px}
+#now{margin:0 0 14px}#now td,#now th{font-size:16px}#now td:not(:first-child),#now th:not(:first-child){text-align:right}#now td:not(:first-child){font-size:20px;font-weight:700}
 #next{font-size:20px;font-weight:600;line-height:1.3;min-height:2.6em}#adj button{font-size:20px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:7px 6px 7px 0;border-top:1px solid var(--line);font-size:15px}
 </style>
@@ -124,6 +127,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
   </div>
   <div id="ctl" hidden>
     <p id="next"></p>
+    <table id="now" aria-label="Valori medi e di picco"></table>
     <div class="row" id="adj" style="margin-bottom:10px"><button data-a="-0.5">− 0,5 kg</button><button data-a="0.5">+ 0,5 kg</button></div>
     <div class="row"><button id="pause" class="main">Pausa</button><button id="skip">Salta</button><button id="redo">Rifai ultima</button><button id="stop">Interrompi</button></div>
   </div>
@@ -157,7 +161,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
   <h3>Simulazione</h3>
   <p>Prova l'app senza dispositivo. Le prove simulate sono contrassegnate e non entrano nelle statistiche reali.</p>
   <div class="row"><button id="sim">Avvia simulazione</button></div>
-  <p class="soft" style="margin-top:24px">Versione 1.4</p>
+  <p class="soft" style="margin-top:24px">Versione 1.5</p>
 </section>
 </main>
 
@@ -346,9 +350,19 @@ function chart(cv, s, o = {}) {
   if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
   const x = cv.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
   const ink = css(cv, o.ink || '--ink'), hot = css(cv, o.hot || '--hot');
-  let mx = Math.max(o.min || 10, (o.target || 0) * 1.15); for (const p of s) if (p[1] > mx) mx = p[1];
+  let mx = Math.max(o.min || 10, (o.target || 0) * 1.15, ...(o.phases || []).map(f => (f.p.hi || 0) * 1.15)); for (const p of s) if (p[1] > mx) mx = p[1];
   const step = [2, 5, 10, 20, 50, 100].find(q => mx / q <= 4.5) || 200; mx = Math.max(mx * 1.06, step * 2);
   const L = 30, B = o.labels ? 20 : 4, X = t => L + (t - o.t0) / (o.t1 - o.t0 || 1) * (w - L - 6), Y = k => h - B - Math.max(k, 0) / mx * (h - B - 8);
+  if (o.phases) { // sfondo per fase: tirata e riposo hanno due colori pieni; la fascia compare solo dentro la tirata
+    const cw = css(cv, '--work'), cf = css(cv, '--field');
+    x.save(); x.beginPath(); x.rect(L, 0, w - L, h - B); x.clip(); x.fillStyle = cf; x.fillRect(L, 0, w - L, h - B);
+    for (const f of o.phases) if (f.p.k === 'work') {
+      const l = X(f.a), m = X(f.b) - l; x.fillStyle = cw; x.fillRect(l, 0, m, h - B);
+      if (f.p.target) { x.fillStyle = ink; x.globalAlpha = .2; x.fillRect(l, Y(f.p.hi), m, Y(f.p.lo) - Y(f.p.hi)); x.globalAlpha = 1; x.fillRect(l, Y(f.p.hi) - 1, m, 2); x.fillRect(l, Y(f.p.lo) - 1, m, 2); }
+    }
+    x.restore();
+  }
+  if (o.now) { x.strokeStyle = ink; x.lineWidth = 2; x.globalAlpha = .55; x.beginPath(); x.moveTo(X(o.now), 0); x.lineTo(X(o.now), h - B); x.stroke(); x.globalAlpha = 1; }
   x.font = '13px Roboto,system-ui,sans-serif'; x.fillStyle = x.strokeStyle = ink; x.lineWidth = 1;
   for (let k = 0; k <= mx; k += step) { x.globalAlpha = k ? .22 : .8; x.beginPath(); x.moveTo(L, Y(k)); x.lineTo(w, Y(k)); x.stroke(); x.globalAlpha = .85; x.textAlign = 'right'; x.textBaseline = k ? 'middle' : 'bottom'; x.fillText(k, L - 6, Y(k)); }
   x.globalAlpha = 1; x.textBaseline = 'bottom';
@@ -362,19 +376,30 @@ function chart(cv, s, o = {}) {
   if (o.series) { line(o.series[0], 1, ink); line(o.series[1], 1, css(cv, '--bg')); } else line(s);
   if (o.dot && s.length) { let p = s[0]; for (const q of s) if (q[1] > p[1]) p = q; if (p[1] > 1) { x.fillStyle = hot; x.beginPath(); x.arc(X(p[0]), Y(p[1]), 6, 0, 7); x.fill(); } }
 }
-const outOf = (p, v) => p?.k === 'work' && p.target ? (v < p.target * (1 - p.tol / 100) ? -1 : v > p.target * (1 + p.tol / 100) ? 1 : 0) : 0;
+const outOf = (p, v) => p?.k === 'work' && p.target ? (v < p.lo ? -1 : v > p.hi ? 1 : 0) : 0;
 let nTick = 0;
 function frame() {
   requestAnimationFrame(frame);
   if ($('panel').hidden) return;
   if (nTick++ % 4 === 0) {
     $('kg').firstChild.data = f1(Math.abs(kg) < .05 ? 0 : kg); const p = run?.items[run.i], t = run && (p?.k === 'work' ? p : run.items.slice(run.i).find(x => x.k === 'work'));
-    $('side').firstChild.data = t?.target ? 'Obiettivo' : 'Picco'; $('peak').textContent = f1(t?.target || peak); $('kg').className = outOf(p, kg) ? 'out' : '';
+    $('side').firstChild.data = t?.target ? (t.rng ? 'Fascia' : 'Obiettivo') : 'Picco'; $('peak').textContent = t?.target ? aim(t) : f1(peak);
+    $('panel').className = p?.k === 'work' && !run.ending || capture?.max ? 'work' : ''; if (run && !run.ending && nTick % 12 === 1) drawNow(p); $('kg').className = outOf(p, kg) ? 'out' : '';
     const q = buf.slice(-120), d = q.length > 20 ? q[q.length - 1][0] - q[0][0] : 0;
     $('hz').textContent = src.kind && d ? Math.round((q.length - 1) / d) + ' misure/s' + (src.lag > .15 ? `\nritardo ${f1(src.lag)} s` : '') : 'senza dati';
   }
-  const win = 12, a = now - win; let i = buf.length; while (i > 0 && buf[i - 1][0] >= a) i--;
-  chart($('live'), buf.slice(Math.max(0, i - 1)), { t0: a, t1: now, ink: '--on', hot: '--panelhot', target: run ? run.items[run.i]?.target || run.next?.target : 0, tol: run?.next?.tol, dot: !run });
+  // L'istante attuale sta al centro: a sinistra il tracciato, a destra le fasi in arrivo
+  const live = src.kind && Number.isFinite(src.off), c = live ? wall() - src.off : now, a = c - 7, z = c + 7;
+  let i = buf.length; while (i > 0 && buf[i - 1][0] >= a) i--;
+  chart($('live'), buf.slice(Math.max(0, i - 1)), { t0: a, t1: z, now: c, ink: '--on', hot: '--panelhot', phases: run && live ? phasesIn(a, z) : null, dot: !run });
+}
+
+// Fasi visibili nel grafico, sull'orologio del dispositivo; quelle future partono dalla fine di quella in corso
+function phasesIn(a, z) {
+  const o = []; let t = null;
+  for (let i = run.i - 1; i >= 0 && run.items[i].b - src.off > a; i--) if (run.items[i].a !== undefined) o.push({ p: run.items[i], a: run.items[i].a - src.off, b: run.items[i].b - src.off });
+  for (let i = run.i; i < run.items.length; i++) { const p = run.items[i]; if (t === null) t = p.a - src.off; if (t > z) break; o.push({ p, a: t, b: t + p.dur }); t += p.dur; }
+  return o;
 }
 
 /* ---------- registrazione libera e tara ---------- */
@@ -461,7 +486,7 @@ function lastMax(h) {
 }
 
 /* ---------- esecuzione di ripetute, forza critica e sedute ---------- */
-const PH = { prep: 'Preparati', work: 'Tira', rest: 'Pausa', setrest: 'Pausa tra le serie', blockrest: 'Pausa tra i blocchi', end: 'Finita, salvo tra' };
+const PH = { prep: 'Preparati', work: 'Tira', rest: 'Riposo', setrest: 'Riposo tra le serie', blockrest: 'Riposo tra i blocchi', end: 'Finita, salvo tra' };
 const lim = (id) => { const e = $(id), v = Number(e.value); return Math.min(+e.max, Math.max(+e.min, e.value !== '' && Number.isFinite(v) ? v : +e.min)); };
 const wall = () => performance.now() / 1000;
 const clock = s => s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : String(s);
@@ -477,7 +502,7 @@ function begin(o) {
 $('rgo').onclick = () => {
   if (!ready()) return; sound(); readForm();
   const cf = S.mode === 'cf', c = cf ? { prep: 5, work: 7, rest: 3, reps: 24, sets: 1, setRest: 0, target: 0 } : { prep: 5, work: S.work, rest: S.rest, reps: S.nreps, sets: S.sets, setRest: S.setrest, target: S.target };
-  begin({ kind: cf ? 'cf' : 'rep', cfg: c, hand: S.hand, items: C.phases(c).map(p => ({ ...p, hand: S.hand, target: c.target, tol: 5, reps: c.reps, sets: c.sets })) });
+  begin({ kind: cf ? 'cf' : 'rep', cfg: c, hand: S.hand, items: C.phases(c).map(p => ({ ...p, hand: S.hand, target: c.target, lo: c.target * .95, hi: c.target * 1.05, reps: c.reps, sets: c.sets })) });
 };
 // Ogni misura e' assegnata alla tirata in base all'orario del dispositivo (run.all e' gia' sull'orologio del telefono)
 function measure(p) {
@@ -485,7 +510,7 @@ function measure(p) {
   let i = j; while (i > 0 && run.all[i - 1][0] >= p.a) i--;
   const s = run.all.slice(i, j);
   const pull = C.pullOnly(s).map(q => [+q[0].toFixed(4), +q[1].toFixed(3)]);
-  return { ...C.rep(s), rfd: C.analyse(s)?.rfd ?? null, s: pull, band: C.inBand(s, p.target, p.tol), u: p.u, rep: p.rep, set: p.set, block: p.block, hand: p.hand, grip: p.grip, target: p.target, tol: p.tol, work: p.dur, cut: p.b - p.a < p.dur - .1 };
+  return { ...C.rep(s), rfd: C.analyse(s)?.rfd ?? null, s: pull, band: C.inBand(s, p.lo, p.hi), u: p.u, rep: p.rep, set: p.set, block: p.block, hand: p.hand, grip: p.grip, target: p.target, lo: p.lo, hi: p.hi, rng: p.rng, work: p.dur, cut: p.b - p.a < p.dur - .1 };
 }
 function enter() {
   const p = run.items[run.i]; run.said = null; run.warned = false; run.outT = 0;
@@ -522,7 +547,13 @@ function tick() {
 }
 function drawNext() {
   const p = run.next, n = run.items[run.i]?.k === 'work'; $('stop').hidden = run.items[run.i]?.k === 'end'; $('adj').hidden = !p || !p.target || n;
-  $('next').textContent = p ? `${n ? '' : 'Prossima: '}${HAND[p.hand]}${p.target ? ', ' + f1(p.target) + ' kg' : ', al massimo'}${p.grip ? ', ' + p.grip : ''}. Ripetizione ${p.rep} di ${p.reps}${p.sets > 1 ? `, serie ${p.set} di ${p.sets}` : ''}${run.ses?.blocks.length > 1 ? `, blocco ${p.block + 1} di ${run.ses.blocks.length}` : ''}.` : run.items[run.i]?.k === 'end' ? 'Se l\'ultima tirata non è riuscita, premi Rifai ultima.' : '';
+  $('next').textContent = p ? `${n ? '' : 'Prossima: '}${HAND[p.hand]}${p.target ? ', ' + aim(p) + ' kg' : ', al massimo'}${p.grip ? ', ' + p.grip : ''}. Ripetizione ${p.rep} di ${p.reps}${p.sets > 1 ? `, serie ${p.set} di ${p.sets}` : ''}${run.ses?.blocks.length > 1 ? `, blocco ${p.block + 1} di ${run.ses.blocks.length}` : ''}.` : run.items[run.i]?.k === 'end' ? 'Se l\'ultima tirata non è riuscita, premi Rifai ultima.' : '';
+}
+// Media e picco: tirata in corso (o ultima) e complessivo per mano
+function drawNow(p) {
+  const w = p?.k === 'work' && wall() - p.a > .3, q = w ? measure({ ...p, b: wall() }) : run.done[run.done.length - 1], hs = [...new Set(run.items.filter(x => x.k === 'work').map(x => x.hand))];
+  const row = (n, m, k) => `<tr><td>${n}</td><td>${f1(m)}</td><td>${f1(k)}</td></tr>`, all = h => { const v = C.overall(run.done.filter(x => x.hand === h)); return row(`Totale ${HAND[h].toLowerCase()} (${v.n})`, v.mean, v.peak); };
+  $('now').innerHTML = '<tr><th>kg</th><th>Media</th><th>Picco</th></tr>' + row(w ? 'Questa tirata' : q ? `Ultima, ${HAND[q.hand].toLowerCase()}` : 'Ultima tirata', q?.mean, q?.peak) + hs.map(all).join('');
 }
 // Tirata da rifare: quella in corso, oppure l'ultima fatta
 const lastPull = () => { let k = run.i; while (k >= 0 && run.items[k]?.k !== 'work') k--; return k; };
@@ -540,15 +571,16 @@ $('pause').onclick = () => { if (!run || run.ending) return; if (run.paused) { i
 $('skip').onclick = () => { if (!run || run.ending) return; run.paused = 0; advance(wall()); tick(); };
 $('stop').onclick = () => run && ask('Interrompere? Quello che hai fatto finora viene salvato.', 'Interrompi', () => endRun(false));
 // Cambia il carico della prossima tirata e delle successive della stessa mano nel blocco
-$('adj').onclick = e => { const b = e.target.closest('button'), p = run?.next; if (!b || !p) return; for (const x of run.items.slice(run.i)) if (x.k === 'work' && x.hand === p.hand && x.block === p.block && x.target) x.target = Math.max(.5, x.target + Number(b.dataset.a)); drawNext(); };
-const isLow = r => r.target && Math.abs(r.mean - r.target) > r.target * r.tol / 100;
+$('adj').onclick = e => { const b = e.target.closest('button'), p = run?.next; if (!b || !p) return; for (const x of run.items.slice(run.i)) if (x.k === 'work' && x.hand === p.hand && x.block === p.block && x.target) { const q = Math.max(.5, x.target + Number(b.dataset.a)) / x.target; x.target *= q; x.lo *= q; x.hi *= q; } drawNext(); };
+const isLow = r => r.target && (r.hi ? r.mean < r.lo || r.mean > r.hi : Math.abs(r.mean - r.target) > r.target * r.tol / 100);
+const aim = p => p.rng ? `${f1(p.lo)}–${f1(p.hi)}` : f1(p.target);
 const barHtml = d => { const m = Math.max(1, ...d.map(r => Math.max(r.mean, r.target || 0))); return d.map(r => `<i class="${isLow(r) ? 'low' : ''}" style="height:${(100 * r.mean / m).toFixed(1)}%" title="${f1(r.mean)} kg"></i>`).join(''); };
 function drawReps() { $('reps').innerHTML = barHtml(run.done); $('rleg').textContent = `Forza media di ogni tirata: ${run.done.length} di ${run.plan}.` + (run.items.some(x => x.target) ? ' In rosa quelle fuori fascia.' : ''); }
 function runSum(t) {
   const d = t.reps, n = t.cfg.reps * t.cfg.sets, m = d.length ? d.reduce((a, r) => a + r.mean, 0) / d.length : null;
   let h = '';
   if (t.type === 'cf') h += t.res.cf ? cell('Forza critica', f1(t.res.cf) + ' kg', t.bw ? f1(100 * t.res.cf / t.bw, 0) + '% del peso corporeo' : '') + cell('Riserva W′', f1(t.res.w, 0) + ' kg·s', 'lavoro sopra la forza critica') : cell('Forza critica', '–', 'serve la prova completa');
-  h += cell('Forza media', f1(m) + ' kg', d.length + ' ripetizioni su ' + n);
+  h += cell('Forza media', f1(m) + ' kg', d.length + ' ripetizioni su ' + n) + cell('Picco', f1(C.overall(d).peak) + ' kg');
   if (d.length > 1 && d[0].mean > 0) h += cell('Calo', f1(100 * (1 - d[d.length - 1].mean / d[0].mean), 0) + '%', 'dalla prima all\'ultima');
   return `<div class="pair">${h}</div>`;
 }
@@ -556,14 +588,15 @@ function runSum(t) {
 function sesSum(t) {
   const imp = h => t.reps.filter(r => r.hand === h).reduce((a, r) => a + r.imp, 0);
   let o = '<div class="pair">' + cell('Tirate', `${t.reps.length} su ${Number(t.plan)}`, t.reps.some(r => r.target) ? t.reps.filter(r => r.target && !isLow(r)).length + ' in fascia' : '');
+  for (const h of ['L', 'R', 'B']) if (imp(h)) { const v = C.overall(t.reps.filter(r => r.hand === h)); o += cell('Media ' + HAND[h].toLowerCase(), f1(v.mean) + ' kg', 'picco ' + f1(v.peak) + ' kg'); }
   for (const h of ['L', 'R', 'B']) if (imp(h)) o += cell('Lavoro ' + HAND[h].toLowerCase(), f1(imp(h), 0) + ' kg·s');
   o += '</div>';
   for (const b of [...new Set(t.reps.map(r => r.block))]) {
     const q = t.reps.filter(r => r.block === b);
-    o += `<h3>Blocco ${Number(b) + 1}: ${esc(q[0].grip)}, ${f1(q[0].work, 0)} s</h3><div class="bars">${barHtml(q)}</div><div class="scroll"><table><thead><tr><th>Serie</th><th>Mano</th><th>Previsto</th><th>Fatto</th><th>In fascia</th></tr></thead><tbody>` +
-      q.map(r => `<tr><td>${Number(r.set)}.${Number(r.rep)}</td><td>${HAND[r.hand]}</td><td>${r.target ? f1(r.target) : 'max'}</td><td class="${isLow(r) ? 'bad' : ''}">${f1(r.mean)}${r.cut ? ' (tagliata)' : ''}</td><td>${r.band === null ? '–' : f1(r.band, 0) + '%'}</td></tr>`).join('') + '</tbody></table></div>';
+    o += `<h3>Blocco ${Number(b) + 1}: ${esc(q[0].grip)}, ${f1(q[0].work, 0)} s</h3><div class="bars">${barHtml(q)}</div><div class="scroll"><table><thead><tr><th>Serie</th><th>Mano</th><th>Previsto</th><th>Media</th><th>Picco</th><th>In fascia</th></tr></thead><tbody>` +
+      q.map(r => `<tr><td>${Number(r.set)}.${Number(r.rep)}</td><td>${HAND[r.hand]}</td><td>${r.target ? aim(r) : 'max'}</td><td class="${isLow(r) ? 'bad' : ''}">${f1(r.mean)}${r.cut ? ' (tagliata)' : ''}</td><td>${f1(r.peak)}</td><td>${r.band === null ? '–' : f1(r.band, 0) + '%'}</td></tr>`).join('') + '</tbody></table></div>';
   }
-  return o + '<p class="soft" style="margin-top:10px">Forza in kg. "Fatto" è la media sopra metà del picco; "In fascia" esclude il primo secondo.</p>';
+  return o + '<p class="soft" style="margin-top:10px">Forza in kg. "Media" conta solo la parte sopra metà del picco; "In fascia" esclude il primo secondo.</p>';
 }
 function endRun(full) {
   const r = run; if (!r || r.ending) return; const atEnd = r.items[r.i]?.k === 'end'; full ||= atEnd;
@@ -578,7 +611,7 @@ function endRun(full) {
     const t0 = r.all.length ? r.all[0][0] : 0, s = r.all.map(x => [+(x[0] - t0).toFixed(3), +x[1].toFixed(2)]);
     const t = { type: r.kind, sim: r.sim, hand: r.hand, reps: r.done, full, res: r.kind === 'cf' ? C.critical(r.done, r.cfg.reps) || {} : {}, curves: [{ hand: r.hand || 'B', s: C.thin(s, r.kind === 'ses' ? 10 : 20) }] };
     const z = r.items[0].a; // sequenza realmente eseguita, per l'esportazione
-    t.seq = r.items.filter(x => x.b && x.k !== 'end').map(x => ({ k: x.k, a: +(x.a - z).toFixed(2), b: +(x.b - z).toFixed(2), hand: x.hand, set: x.set, rep: x.rep, target: x.target, tol: x.tol, block: x.block })).sort((a, b) => a.a - b.a);
+    t.seq = r.items.filter(x => x.b && x.k !== 'end').map(x => ({ k: x.k, a: +(x.a - z).toFixed(2), b: +(x.b - z).toFixed(2), hand: x.hand, set: x.set, rep: x.rep, target: x.target, lo: x.lo, hi: x.hi, block: x.block })).sort((a, b) => a.a - b.a);
     if (r.kind === 'ses') { t.setup = structuredClone(r.ses); t.name = r.ses.name; t.plan = r.plan; } else t.cfg = r.cfg;
     save(t); askName([t]); $('rsum').innerHTML = r.kind === 'ses' ? sesSum(t) : runSum(t); $('reps').hidden = $('rleg').hidden = r.kind === 'ses'; $('rres').scrollIntoView({ block: 'start' });
   }, 1000 * Math.min(2, src.lag + .4));
@@ -613,7 +646,7 @@ $('pct').onclick = e => { const b = e.target.closest('button'); if (b) { $('targ
 /* ---------- sedute: elenco ed editor ---------- */
 const HM = { AR: 'Alternate a ogni ripetizione', AS: 'Alternate a ogni serie', L: 'Solo sinistra', R: 'Solo destra', B: 'Due mani insieme' };
 const BM = { mean: '% della media su N secondi', peak: '% della forza di picco', man: '% di un valore scritto', bw: '% del peso corporeo', kg: 'Chili fissi', max: 'Al massimo, senza obiettivo' };
-const LM = { same: 'Uguale per tutte', step: 'A progressione', each: 'Diverso per ripetizione' };
+const LM = { same: 'Uguale per tutte', range: 'Fascia: da un minimo a un massimo', step: 'A progressione', each: 'Diverso per ripetizione' };
 let ed = null;
 // Riferimento per la percentuale: { v: kg, t: descrizione } oppure null se manca
 function refOf(b, h) {
@@ -662,7 +695,7 @@ function drawBlocks() {
       ${F('work', 'Lavoro (s)')}${F('rec', alt || b.hands !== 'B' ? 'Recupero per mano (s)' : 'Recupero (s)')}${b.hands === 'AR' ? F('delay', 'Ritardo dell\'altra mano (s)', 'placeholder="a metà"') : ''}
       ${F('reps', alt ? 'Ripetizioni per mano' : 'Ripetizioni')}${F('sets', b.hands === 'AS' ? 'Serie per mano' : 'Serie')}${F('setRest', 'Pausa tra le serie (s)')}${i < ed.blocks.length - 1 ? F('after', 'Pausa dopo il blocco (s)') : ''}
       ${Q('base', 'Carico calcolato su', BM, true)}${b.base === 'mean' ? F('n', 'N secondi') : ''}${b.base === 'man' ? H.map(h => F('man.' + h, `Massimale ${HAND[h].toLowerCase()} (kg)`)).join('') : ''}
-      ${b.base === 'max' ? '' : Q('mode', 'Carico delle ripetizioni', LM, true) + (b.mode === 'each' ? b.loads.map((_, k) => F('loads.' + k, `Ripetizione ${k + 1} (${u})`)).join('') : F('load', b.mode === 'step' ? `Prima ripetizione (${u})` : `Carico (${u})`)) + (b.mode === 'step' ? F('step', `Aumento a ripetizione (${u})`) : '') + F('tol', 'Tolleranza (± %)')}
+      ${b.base === 'max' ? '' : Q('mode', 'Carico delle ripetizioni', LM, true) + (b.mode === 'range' ? F('lo', `Da (${u})`) + F('hi', `A (${u})`) : b.mode === 'each' ? b.loads.map((_, k) => F('loads.' + k, `Ripetizione ${k + 1} (${u})`)).join('') : F('load', b.mode === 'step' ? `Prima ripetizione (${u})` : `Carico (${u})`)) + (b.mode === 'step' ? F('step', `Aumento a ripetizione (${u})`) : '') + (b.mode === 'range' ? '' : F('tol', 'Tolleranza (± %)'))}
       </div><p class="calc" data-c></p><div class="row"><button data-a="up"${i ? '' : ' disabled'}>Su</button><button data-a="dn"${i < ed.blocks.length - 1 ? '' : ' disabled'}>Giù</button><button data-a="cp">Duplica</button><button data-a="rm"${ed.blocks.length > 1 ? '' : ' disabled'}>Elimina</button></div></fieldset>`;
   }).join(''); derive();
 }
@@ -670,7 +703,7 @@ function derive() { // righe calcolate: pause reali e chili per mano
   ed.blocks.forEach((b, i) => {
     const P = C.pauses(b), H = C.handsOf(b); let o = '';
     if (b.hands === 'AR') o += P.ok ? `Ciclo: ${HAND[H[0]].toLowerCase()} ${f1(b.work, 0)} s, pausa <strong>${f1(P.a)} s</strong>, ${HAND[H[1]].toLowerCase()} ${f1(b.work, 0)} s, pausa <strong>${f1(P.z)} s</strong>. Ogni mano recupera ${f1(b.rec, 0)} s.` : `<span class="bad">${P.why === 'rec' ? `Il recupero per mano deve essere almeno ${f1(b.work, 0)} s: intanto lavora l'altra.` : `Con questo recupero il ritardo può essere al massimo ${f1(P.max, 0)} s.`}</span>`;
-    if (b.base !== 'max' && b.base !== 'kg') for (const h of H) { const m = refOf(b, h); o += `<br>${HAND[h]}: ` + (m ? `<strong>${Array.from({ length: b.reps }, (_, k) => f1(kgAt(b, h, k))).join(' · ')} kg</strong> (${m.t}: ${f1(m.v)} kg)` : `<span class="bad">${b.base === 'bw' ? 'manca il peso corporeo, scrivilo in Altro' : b.base === 'man' ? 'scrivi il massimale' : 'manca il test su questa presa'}</span>`); }
+    if (b.base !== 'max' && b.base !== 'kg') for (const h of H) { const m = refOf(b, h); o += `<br>${HAND[h]}: ` + (m ? `<strong>${b.mode === 'range' ? `${f1(m.v * b.lo / 100)}–${f1(m.v * b.hi / 100)}` : Array.from({ length: b.reps }, (_, k) => f1(kgAt(b, h, k))).join(' · ')} kg</strong> (${m.t}: ${f1(m.v)} kg)` : `<span class="bad">${b.base === 'bw' ? 'manca il peso corporeo, scrivilo in Altro' : b.base === 'man' ? 'scrivi il massimale' : 'manca il test su questa presa'}</span>`); }
     if (b.base === 'kg' && b.mode === 'step') o += `<br><strong>${Array.from({ length: b.reps }, (_, k) => f1(kgAt(b, 'B', k))).join(' · ')} kg</strong>`;
     $('blocks').children[i].querySelector('[data-c]').innerHTML = o.replace(/^<br>/, '');
   });
@@ -681,10 +714,12 @@ $('blocks').onchange = e => {
   const v = e.target.tagName === 'SELECT' || f === 'grip' ? e.target.value : e.target.value === '' ? null : Number(e.target.value);
   if (k.length > 1) b[k[0]][k[1]] = v; else b[f] = v;
   if (v === null && f !== 'delay') { e.target.value = f.split('.').reduce((o, q) => o[q], ed.blocks[i]); return; }
-  if (f === 'base' && (v === 'kg') !== (ed.blocks[i].base === 'kg')) { b.load = v === 'kg' ? 20 : 80; b.step = v === 'kg' ? 2 : 5; b.loads = []; }
+  if (f === 'base' && (v === 'kg') !== (ed.blocks[i].base === 'kg')) { b.load = v === 'kg' ? 20 : 80; b.step = v === 'kg' ? 2 : 5; b.loads = []; b.lo = v === 'kg' ? 18 : 75; b.hi = v === 'kg' ? 22 : 85; }
+  if (f === 'mode' && v === 'range') { const m = C.loadAt(ed.blocks[i], 0); b.lo = Math.round(m * 9) / 10; b.hi = Math.round(m * 11) / 10; }
+  if (f === 'lo' && v > b.hi) b.hi = v; if (f === 'hi' && v < b.lo) b.lo = v;
   ed.blocks[i] = C.normBlock(b);
   if (e.target.tagName === 'SELECT' || f === 'reps' && b.mode === 'each') { drawBlocks(); $(e.target.id)?.focus({ preventScroll: true }); }
-  else { e.target.value = f.split('.').reduce((o, q) => o[q], ed.blocks[i]) ?? ''; derive(); }
+  else { e.target.value = f.split('.').reduce((o, q) => o[q], ed.blocks[i]) ?? ''; if (f === 'lo' || f === 'hi') for (const q of ['lo', 'hi']) $(`b${i}-${q}`).value = ed.blocks[i][q]; derive(); }
 };
 $('blocks').onclick = e => {
   const a = e.target.closest('button')?.dataset.a; if (!a) return; const i = +e.target.closest('.blk').dataset.i, l = ed.blocks;
@@ -756,12 +791,12 @@ function bundle(t) {
   const S0 = t.setup;
   out.push(['settings.csv', S0
     ? cs([['Date', 'Tag', 'Block', 'Name', 'Hands', 'Initial Side', 'Work (s)', 'Rest per hand (s)', 'Switch Side Time', 'Reps', 'Sets', 'Set Rest (s)', 'Load Base', 'Loads', 'Tolerance (%)', 'Countdown Time', 'Unit', 'Body Weight (kg)'],
-      ...S0.blocks.map((b, i) => [stamp, label(t), i + 1, b.grip, { AR: 'alternate reps', AS: 'alternate sets', L: 'left', R: 'right', B: 'both' }[b.hands], b.hands[0] === 'A' ? SIDE[b.first].toLowerCase() : '', b.work, b.rec, b.hands === 'AR' ? +C.pauses(b).a.toFixed(1) : '', b.reps, b.sets, b.setRest, { mean: `% of ${b.n}s mean`, peak: '% of peak', man: '% of typed value', bw: '% of body weight', kg: 'kg', max: 'max effort' }[b.base], b.base === 'max' ? '' : Array.from({ length: b.reps }, (_, k) => C.loadAt(b, k)).join(' '), b.tol, S0.count, 'Metric (kg)', t.bw || ''])])
+      ...S0.blocks.map((b, i) => [stamp, label(t), i + 1, b.grip, { AR: 'alternate reps', AS: 'alternate sets', L: 'left', R: 'right', B: 'both' }[b.hands], b.hands[0] === 'A' ? SIDE[b.first].toLowerCase() : '', b.work, b.rec, b.hands === 'AR' ? +C.pauses(b).a.toFixed(1) : '', b.reps, b.sets, b.setRest, { mean: `% of ${b.n}s mean`, peak: '% of peak', man: '% of typed value', bw: '% of body weight', kg: 'kg', max: 'max effort' }[b.base], b.base === 'max' ? '' : b.mode === 'range' ? `${b.lo}-${b.hi}` : Array.from({ length: b.reps }, (_, k) => C.loadAt(b, k)).join(' '), b.mode === 'range' ? '' : b.tol, S0.count, 'Metric (kg)', t.bw || ''])])
     : cs([['Date', 'Tag', 'Type', 'Unit', 'Body Weight (kg)'], [stamp, label(t), TYPE[t.type], 'Metric (kg)', t.bw || '']])]);
   if (t.seq) {
     const w = t.seq.filter(x => x.k === 'work');
     out.push(['timeline.csv', cs([['Type', 'Start Time', 'End Time', 'Duration', 'Side', 'Target Low (kg)', 'Target High (kg)', 'Set', 'Rep', 'Name'], ...t.seq.map(x => {
-      if (x.k === 'work') return ['Work', mss(x.a), mss(x.b), mss(x.b - x.a), (SIDE[x.hand] || '').toLowerCase(), x.target ? +(x.target * (1 - x.tol / 100)).toFixed(2) : '', x.target ? +(x.target * (1 + x.tol / 100)).toFixed(2) : '', x.set, x.rep, pulls.find(q => q.block === (x.block || 0))?.name];
+      if (x.k === 'work') return ['Work', mss(x.a), mss(x.b), mss(x.b - x.a), (SIDE[x.hand] || '').toLowerCase(), x.target ? +(x.lo ?? x.target * (1 - x.tol / 100)).toFixed(2) : '', x.target ? +(x.hi ?? x.target * (1 + x.tol / 100)).toFixed(2) : '', x.set, x.rep, pulls.find(q => q.block === (x.block || 0))?.name];
       const pr = w.filter(q => q.b <= x.a + .01).pop(), nx = w.find(q => q.a >= x.b - .01);
       return [x.k === 'prep' ? 'Countdown' : x.k === 'rest' && pr && nx && pr.hand !== nx.hand ? 'Switchside' : 'Pause', mss(x.a), mss(x.b), mss(x.b - x.a), '', '', '', '', '', ''];
     })])]);
@@ -776,6 +811,7 @@ function bundle(t) {
     out.push([`stats_${dir(b, l[0].name)}/sets.csv`, cs([[...hd, 'Set'], ...sets.map(st => [...row(H.map(h => { const q = l.filter(x => x.set === st && x.hand === h); return { mean: avg(q.map(x => x.mean)), peak: avg(q.map(x => x.peak)), rfd: avg(q.map(x => x.rfd)), target: avg(q.map(x => x.target)), band: avg(q.map(x => x.band)) }; })), st])])]);
     for (const x of l) if (x.s?.length) out.push([`data/${dir(b, x.name)}_s${x.set}_r${x.rep}_${SIDE[x.hand].toLowerCase()}.csv`, cs([['Name', 'Side', 'Set', 'Rep'], [x.name, SIDE[x.hand], x.set, x.rep], [], ['Time', 'Weight (kg)'], ...x.s.map(p => [p[0].toFixed(6), p[1].toFixed(3)])])]);
   }
+  if (t.reps) out.push(['stats_total.csv', cs([['Side', 'Pulls', 'Average Weight', 'Peak Weight'], ...['L', 'R', 'B'].map(h => [h, C.overall(pulls.filter(x => x.hand === h))]).filter(q => q[1].n).map(([h, v]) => [SIDE[h], v.n, v.mean === null ? '' : +v.mean.toFixed(3), +v.peak.toFixed(3)])])]);
   // prove salvate prima della 1.4: c'e' solo la curva ridotta, si esportano i tratti in cui si tira
   if (t.type !== 'max' && !pulls.some(x => x.s?.length)) out.push(['data/curve.csv', cs([['Time', 'Weight (kg)'], ...t.curves[0].s.filter(p => p[1] >= 1).map(p => [p[0].toFixed(3), p[1].toFixed(2)])])]);
   return { name: `tacca_${day(d)}_${p2(d.getHours())}${p2(d.getMinutes())}_${slug(label(t))}.zip`, data: C.zip(out, d) };

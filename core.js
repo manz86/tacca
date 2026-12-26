@@ -147,9 +147,11 @@
       setRest: num(b.setRest, 0, 1800, 180), after: num(b.after, 0, 1800, 180),
       base: pickOf(b.base, ['mean', 'peak', 'man', 'bw', 'kg', 'max']), n: num(b.n, 1, 60, 7),
       man: { L: num(b.man?.L, 0, 300, 0), R: num(b.man?.R, 0, 300, 0), B: num(b.man?.B, 0, 300, 0) },
-      mode: pickOf(b.mode, ['same', 'step', 'each']), load: num(b.load, 0, 300, 80), step: num(b.step, -50, 50, 5),
+      mode: pickOf(b.mode, ['same', 'range', 'step', 'each']), lo: num(b.lo, 0, 300, 75), hi: num(b.hi, 0, 300, 85), load: num(b.load, 0, 300, 80), step: num(b.step, -50, 50, 5),
       tol: num(b.tol, 1, 50, 5)
     };
+    if (o.lo > o.hi) [o.lo, o.hi] = [o.hi, o.lo];
+    o.hi = Math.max(o.hi, o.lo + 0.5);
     const l = Array.isArray(b.loads) ? b.loads : [];
     o.loads = Array.from({ length: o.reps }, (_, i) => num(l[i], 0, 300, i ? num(l[l.length - 1], 0, 300, o.load) : o.load));
     return o;
@@ -160,7 +162,7 @@
     return { id: num(x.id, 0, 1e15, 0), name: txt(x.name, 'Seduta'), notice: num(x.notice, 0, 120, 10), count: Math.round(num(x.count, 0, 10, 5)), blocks: b.length ? b : [normBlock({})] };
   }
   const handsOf = b => b.hands === 'AR' || b.hands === 'AS' ? [b.first, b.first === 'L' ? 'R' : 'L'] : [b.hands];
-  const loadAt = (b, i) => Math.max(0, b.mode === 'each' ? b.loads[i] : b.mode === 'step' ? b.load + b.step * i : b.load);
+  const loadAt = (b, i) => Math.max(0, b.mode === 'range' ? (b.lo + b.hi) / 2 : b.mode === 'each' ? b.loads[i] : b.mode === 'step' ? b.load + b.step * i : b.load);
 
   // Pause fra le tirate. Con mani alternate: prima mano, ritardo, altra mano, attesa.
   // Il ciclo dura sempre lavoro + recupero, quindi entrambe le mani recuperano "rec" secondi.
@@ -178,7 +180,10 @@
     const items = [{ k: 'prep', dur: prep }];
     x.blocks.forEach((b, bi) => {
       const H = handsOf(b), P = pauses(b);
-      const pull = (set, r, h) => items.push({ k: 'work', dur: b.work, block: bi, set, rep: r + 1, hand: h, grip: b.grip, target: target(b, h, r), tol: b.tol, reps: b.reps, sets: b.sets });
+      const pull = (set, r, h) => {
+        const t = target(b, h, r), rng = b.mode === 'range' && t > 0, u = rng ? t / loadAt(b, r) : 0; // u = kg per ogni unita' di carico
+        items.push({ k: 'work', dur: b.work, block: bi, set, rep: r + 1, hand: h, grip: b.grip, target: t, rng, lo: rng ? b.lo * u : t * (1 - b.tol / 100), hi: rng ? b.hi * u : t * (1 + b.tol / 100), reps: b.reps, sets: b.sets });
+      };
       const wait = (k, d) => { if (d > 0) items.push({ k, dur: d, block: bi }); };
       for (let set = 1; set <= b.sets; set++) {
         if (b.hands === 'AR') for (let r = 0; r < b.reps; r++) {
@@ -197,10 +202,16 @@
   const total = items => items.reduce((a, x) => a + x.dur, 0);
 
   // Percentuale di tempo dentro la fascia, dopo il primo secondo di salita
-  function inBand(s, target, tol) {
-    if (!target || s.length < 3) return null;
+  function inBand(s, lo, hi) {
+    if (!hi || s.length < 3) return null;
     const w = s.filter(p => p[0] >= s[0][0] + 1);
-    return w.length ? 100 * w.filter(p => Math.abs(p[1] - target) <= target * tol / 100).length / w.length : null;
+    return w.length ? 100 * w.filter(p => p[1] >= lo && p[1] <= hi).length / w.length : null;
+  }
+
+  // Media (pesata sul tempo) e picco di un gruppo di tirate
+  function overall(l) {
+    const t = l.reduce((a, r) => a + r.time, 0);
+    return { n: l.length, mean: t ? l.reduce((a, r) => a + r.imp, 0) / t : null, peak: l.length ? Math.max(...l.map(r => r.peak)) : null };
   }
 
   function thin(s, hz) { // riduce i campioni per l'archivio
@@ -237,6 +248,6 @@
     return r;
   }
 
-  const api = { BLE, parsePacket, Clock, at, integral, bestMean, analyse, lsi, rep, critical, phases, thin, normBlock, normSession, handsOf, loadAt, pauses, buildSession, total, inBand, pullOnly, zip };
+  const api = { BLE, parsePacket, Clock, at, integral, bestMean, analyse, lsi, rep, critical, phases, thin, normBlock, normSession, handsOf, loadAt, pauses, buildSession, total, inBand, pullOnly, zip, overall };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
